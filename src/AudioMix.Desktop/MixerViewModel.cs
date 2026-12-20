@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -79,7 +79,7 @@ internal sealed partial class MixerViewModel(
     internal Task<MixSnapshot> ChangeApplicationMuteAsync(MixApplicationId id, bool value,
         CancellationToken token) => mixer.SetApplicationAsync(id, muted: value, cancellationToken: token);
 
-    internal async Task<MixSnapshot> ReassignAsync(string executable, ApplicationCategory category,
+    internal async Task<MixSnapshot> ReassignAsync(string executable, ApplicationCategory? category,
         CancellationToken token)
     {
         await preferences.SetOverrideAsync(executable, category, token);
@@ -180,7 +180,7 @@ internal sealed partial class MixerViewModel(
                     strip = new ApplicationStrip(this, icons, member);
                     applications.Add(group.Key, strip);
                 }
-                strip.Update(member, group.Count());
+                strip.Update(member, group, group.Count());
             }
 
             foreach (var category in Categories)
@@ -257,26 +257,37 @@ internal sealed partial class CategoryStrip(MixerViewModel owner, ApplicationCat
 
 internal sealed partial class ApplicationStrip : ObservableObject
 {
+    public sealed record CategoryOption(ApplicationCategory? Category, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private static readonly IReadOnlyList<CategoryOption> Options =
+        [new(null, "Automatic"), .. Enum.GetValues<ApplicationCategory>().Select(value => new CategoryOption(value, value.ToString()))];
+
     private readonly MixerViewModel owner;
     private readonly ApplicationIcons icons;
     private readonly MixApplicationId id;
     private readonly string? executable;
-    private uint iconProcessId;
+    private readonly HashSet<string> attemptedIcons = new(StringComparer.OrdinalIgnoreCase);
 
     public ApplicationStrip(MixerViewModel owner, ApplicationIcons icons, MixedSession first)
     {
         this.owner = owner;
         this.icons = icons;
         id = first.ApplicationId;
-        executable = first.Session.ExecutableName;
-        Name = first.Session.IsSystemSounds ? "System Sounds" :
-            executable is null ? "Unknown application" : System.IO.Path.GetFileNameWithoutExtension(executable);
-        category = first.Category;
+        executable = first.Session.Identity?.ExecutableName ?? first.Session.ExecutableName;
+        var metadata = first.Session.Identity ?? ApplicationIdentityResolver.Resolve(first.Session.ProcessId,
+            processName: executable, isSystemSounds: first.Session.IsSystemSounds);
+        Name = metadata.DisplayName;
+        Kind = metadata.Kind;
+        selectedCategory = OptionFor(first.Category);
     }
 
     public string Name { get; }
+    public ApplicationIdentityKind Kind { get; }
     public bool CanReassign => executable is not null;
-    public IReadOnlyList<ApplicationCategory> AvailableCategories { get; } = Enum.GetValues<ApplicationCategory>();
+    public IReadOnlyList<CategoryOption> AvailableCategories => Options;
 
     [ObservableProperty]
     private ImageSource? icon;
@@ -291,7 +302,7 @@ internal sealed partial class ApplicationStrip : ObservableObject
     private string sessionSummary = "";
 
     [ObservableProperty]
-    private ApplicationCategory category;
+    private CategoryOption? selectedCategory;
 
     partial void OnVolumeChanged(double value) =>
         owner.Queue(this, nameof(Volume), token => owner.ChangeApplicationLevelAsync(id, value, token));
@@ -299,33 +310,40 @@ internal sealed partial class ApplicationStrip : ObservableObject
     partial void OnMutedChanged(bool value) =>
         owner.Queue(this, nameof(Muted), token => owner.ChangeApplicationMuteAsync(id, value, token));
 
-    partial void OnCategoryChanged(ApplicationCategory value)
+    partial void OnSelectedCategoryChanged(CategoryOption? value)
     {
-        if (executable is not null)
-            owner.Queue(this, nameof(Category), token => owner.ReassignAsync(executable, value, token));
+        if (executable is not null && value is not null)
+            owner.Queue(this, nameof(SelectedCategory), token => owner.ReassignAsync(executable, value.Category, token));
     }
 
-    public void Update(MixedSession member, int sessionCount)
+    public void Update(MixedSession member, IEnumerable<MixedSession> sessions, int sessionCount)
     {
         if (!owner.IsPending(this, nameof(Volume)))
             Volume = member.Application.Volume.Value * 100d;
         if (!owner.IsPending(this, nameof(Muted)))
             Muted = member.Application.IsMuted;
-        if (!owner.IsPending(this, nameof(Category)))
-            Category = member.Category;
+        if (!owner.IsPending(this, nameof(SelectedCategory)))
+            SelectedCategory = OptionFor(member.Category);
         SessionSummary = sessionCount == 1 ? "1 session" : $"{sessionCount} sessions";
 
-        if (Icon is null && executable is not null && iconProcessId != member.Session.ProcessId)
+        if (Icon is null)
         {
-            iconProcessId = member.Session.ProcessId;
-            _ = LoadIconAsync(executable, iconProcessId);
+            foreach (var session in sessions)
+            {
+                if (session.Session.Identity is { } identity &&
+                    ApplicationIcons.GetSourceKey(identity) is { } source && attemptedIcons.Add(source))
+                    _ = LoadIconAsync(identity);
+            }
         }
     }
 
-    private async Task LoadIconAsync(string name, uint pid)
+    private static CategoryOption OptionFor(ApplicationCategory category) =>
+        Options.First(option => option.Category == category);
+
+    private async Task LoadIconAsync(ApplicationMetadata identity)
     {
-        var image = await icons.GetAsync(name, pid);
-        if (image is not null)
+        var image = await icons.GetAsync(identity);
+        if (image is not null && Icon is null)
             Icon = image;
     }
 }

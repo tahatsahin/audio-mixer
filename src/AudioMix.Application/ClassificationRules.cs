@@ -14,22 +14,21 @@ internal static class ClassificationRules
             throw new JsonException("Classification rules must be a JSON object.");
 
         var rules = new Dictionary<string, ApplicationCategory>(StringComparer.OrdinalIgnoreCase);
+        var normalizedNames = new HashSet<string>();
         foreach (var rule in document.RootElement.EnumerateObject())
         {
-            if (!IsExecutableName(rule.Name))
+            var normalized = ExecutableNames.Normalize(rule.Name);
+            if (normalized is null)
                 throw new JsonException($"Invalid executable name '{rule.Name}'.");
             if (rule.Value.ValueKind != JsonValueKind.String ||
                 !TryParseCategory(rule.Value.GetString(), out var category))
                 throw new JsonException($"Invalid classification category for '{rule.Name}'.");
-            if (!rules.TryAdd(rule.Name, category))
+            if (!normalizedNames.Add(normalized))
                 throw new JsonException($"Duplicate classification rule for '{rule.Name}'.");
+            rules.Add(rule.Name, category);
         }
         return rules;
     }
-
-    public static bool IsExecutableName(string name) =>
-        name.Length > 4 && name == name.Trim() && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-        !name.Any(char.IsControl) && name.AsSpan().IndexOfAny("<>:\"/\\|?*") < 0;
 
     public static bool TryParseCategory(string? name, out ApplicationCategory category) =>
         Enum.TryParse(name, ignoreCase: true, out category) &&

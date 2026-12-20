@@ -1,8 +1,7 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using AudioMix.Application;
+using AudioMix.Core;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using static System.Runtime.InteropServices.Marshal;
@@ -59,11 +58,12 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
 
                     session.Volume.GetMasterVolume(out var volume);
                     session.Volume.GetMute(out var muted);
-                    sessions.Add(new PlaybackSession(session.Key, session.ProcessId, session.Executable,
+                    sessions.Add(new PlaybackSession(session.Key, session.Identity.ProcessId, session.Identity.ExecutableName,
                         session.IsSystemSounds,
                         state == AudioSessionState.AudioSessionStateActive ? SessionState.Active : SessionState.Inactive,
                         volume, muted)
                     {
+                        Identity = session.Identity,
                         ExternalVolume = session.ExternalVolume,
                         ExternalMute = session.ExternalMute
                     });
@@ -359,10 +359,10 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
 
             ThrowExceptionForHR(details.GetProcessId(out var pid));
             var system = details.IsSystemSoundsSession() == 0;
-            var session = new Session(new SessionKey(endpoint.Id, instanceId), control, volume,
-                pid, system ? null : ResolveExecutable(pid), system);
             volume.GetMasterVolume(out var initialVolume);
             volume.GetMute(out var initialMute);
+            var session = new Session(new SessionKey(endpoint.Id, instanceId), control, volume,
+                WindowsApplicationIdentity.Resolve(pid, system), system);
             session.NotifiedVolume = initialVolume;
             session.NotifiedMute = initialMute;
             session.Callback = new SessionNotifications(SignalChange, () => work.Writer.TryWrite(() =>
@@ -445,21 +445,6 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
     private static bool IsDisconnected(COMException ex) =>
         (uint)ex.HResult is 0x88890004 or 0x88890010 or 0x80010108 or 0x80070490;
 
-    private static string? ResolveExecutable(uint pid)
-    {
-        if (pid == 0 || pid > int.MaxValue)
-            return null;
-        try
-        {
-            using var process = Process.GetProcessById((int)pid);
-            return process.MainModule?.ModuleName;
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
-        {
-            return null;
-        }
-    }
-
     private sealed class Endpoint(string id)
     {
         public string Id { get; } = id;
@@ -470,7 +455,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
     }
 
     private sealed record Session(SessionKey Key, IAudioSessionControl Control, ISessionVolume Volume,
-        uint ProcessId, string? Executable, bool IsSystemSounds)
+        ApplicationMetadata Identity, bool IsSystemSounds)
     {
         public SessionNotifications? Callback { get; set; }
         public float NotifiedVolume { get; set; }

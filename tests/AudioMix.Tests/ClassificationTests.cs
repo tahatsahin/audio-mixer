@@ -14,6 +14,11 @@ public sealed class ClassificationTests : IDisposable
     [InlineData("CS2.EXE", ApplicationCategory.Game)]
     [InlineData("discord.exe", ApplicationCategory.Chat)]
     [InlineData("SPOTIFY.exe", ApplicationCategory.Media)]
+    [InlineData("CHROME.EXE", ApplicationCategory.Media)]
+    [InlineData(" chrome ", ApplicationCategory.Media)]
+    [InlineData("DOTA2", ApplicationCategory.Game)]
+    [InlineData("firefox", ApplicationCategory.Media)]
+    [InlineData("OBs64.exe", ApplicationCategory.Media)]
     [InlineData("systemsettings.EXE", ApplicationCategory.System)]
     [InlineData("unknown.exe", ApplicationCategory.Other)]
     [InlineData("discord-helper.exe", ApplicationCategory.Other)]
@@ -23,6 +28,17 @@ public sealed class ClassificationTests : IDisposable
     {
         var classifier = await CreateClassification().LoadClassifierAsync();
         Assert.Equal(expected, classifier.Classify(executable));
+    }
+
+    [Fact]
+    public async Task ChromeOverrideStillTakesPrecedenceOverMediaDefault()
+    {
+        var preferences = new JsonClassificationPreferences(PreferencesPath);
+        await preferences.SetOverrideAsync("CHROME.exe", ApplicationCategory.Other);
+        var classifier = await CreateClassification().LoadClassifierAsync();
+
+        Assert.Equal(ApplicationCategory.Other, classifier.Classify("chrome.exe"));
+        Assert.Equal(ApplicationCategory.Other, (await preferences.LoadAsync())["Chrome.exe"]);
     }
 
     [Fact]
@@ -73,6 +89,7 @@ public sealed class ClassificationTests : IDisposable
 
     [Theory]
     [InlineData("{\"discord.exe\": \"Chat\", \"DISCORD.EXE\": \"Game\"}")]
+    [InlineData("{\"discord.exe\": \"Chat\", \"DISCORD\": \"Game\"}")]
     [InlineData("{\"discord.exe\": 1}")]
     [InlineData("{\"discord.exe\": \"Unknown\"}")]
     [InlineData("{")]
@@ -90,7 +107,7 @@ public sealed class ClassificationTests : IDisposable
 
     [Theory]
     [InlineData("")]
-    [InlineData("discord")]
+    [InlineData(".exe")]
     [InlineData("C:\\Apps\\discord.exe")]
     public async Task OverridesRequireExecutableFilenames(string name)
     {

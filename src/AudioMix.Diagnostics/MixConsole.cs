@@ -114,6 +114,9 @@ internal static class MixConsole
 
     private static void Print(MixSnapshot snapshot)
     {
+        foreach (var error in snapshot.Errors)
+            Console.Error.WriteLine(error);
+
         Console.WriteLine(FormattableString.Invariant($"Balance {snapshot.Balance.Value:0.######}"));
         for (var index = 0; index < snapshot.Sessions.Count; index++)
         {

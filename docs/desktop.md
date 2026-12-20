@@ -20,8 +20,9 @@ dotnet run --project src/AudioMix.Desktop --no-build
   previous levels.
 - Open an application row's category selector and choose a different category.
   The row should move to the selected column, and the override should survive
-  closing and reopening AudioMix. Session rows without an executable show a
-  disabled selector.
+  closing and reopening AudioMix. Choose **Automatic** to remove that override
+  and recompute the category. Session rows without an executable show a disabled
+  selector.
 - Compare the header's default output with Windows Sound settings. Hover over
   the output name to see the active playback devices. Switch Windows output
   and confirm the header updates.
@@ -32,5 +33,7 @@ dotnet run --project src/AudioMix.Desktop --no-build
 
 The desktop uses the same in-memory volume, mute, and balance settings as the
 mixing engine. Closing normally removes category and balance effects and restores
-the current application base levels. Executable icons may be unavailable for
-protected or recently exited processes, so those rows use a generic icon.
+the current application base levels. AudioMix keeps resolved executable paths
+after a process exits, which lets the icon worker use the file when it is still
+available. System Sounds, inaccessible, and unknown applications have distinct
+fallback icons.

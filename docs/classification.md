@@ -1,15 +1,17 @@
 # Application classification
 
-AudioMix supports Game, Chat, Media, System, and Other. User overrides take
-priority. The Windows system-sounds session defaults to System. AudioMix then
-checks the [built-in rules](../src/AudioMix.Application/ClassificationRules.json).
-Unmatched or unresolved executables default to Other.
+AudioMix checks user overrides first, then the
+[built-in executable rules](../src/AudioMix.Application/ClassificationRules.json).
+For an unknown executable it checks classification providers and the file
+version's original executable name against the built-in rules. Arbitrary
+product and display-name words are not classification signals. Windows system
+sounds default to System. The final fallback is Other.
 
-Rules match an exact executable filename, including `.exe`, using ordinal
-case-insensitive comparison. Sessions with the same executable get the same
-category across process IDs and playback devices. Each session still has its
-own identity for volume and mute. Two unrelated programs with the same filename
-share a category under this scheme.
+Rules match exact executable basenames without regard to case. Both `chrome`
+and `CHROME.EXE` identify the same rule. Paths and wildcard patterns are not
+rule keys. Volume and mute use resolved application identity, so separate
+installations with the same filename can have different mixer levels while
+still sharing the same filename-based category override.
 
 Overrides are stored in
 `%LOCALAPPDATA%\AudioMix\classification-overrides.json`. The file is a JSON
@@ -17,8 +19,18 @@ object with executable filenames as keys and category names as string values.
 A missing file means there are no overrides. Invalid JSON, unsupported category
 names, and duplicate filenames are reported and preserved for correction.
 Audio diagnostics still display sessions and allow controls when preferences
-cannot be read. If another AudioMix process is saving preferences, retry the
-override command once that save completes.
+cannot be read. The mixer reports the read error and uses the last valid rules
+it loaded, or the built-in rules if no previous load succeeded. Chrome defaults
+to Media and follows any existing override. If another AudioMix process is
+saving preferences, retry the override command once that save completes.
+Choose **Automatic** in the application row's category selector to remove the
+override, or use `override remove <executable>` in diagnostics. Reset only
+removes the targeted normalized key. Other overrides remain in place.
+
+The application composition root can supply additional
+`IApplicationCategoryProvider` implementations. Providers receive platform-neutral
+metadata and run after explicit overrides and built-in executable rules. A
+future installed-game provider can use this contract without UI changes.
 
 ## Manual verification
 

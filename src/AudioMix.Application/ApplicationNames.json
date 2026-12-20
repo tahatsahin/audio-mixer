@@ -1,0 +1,16 @@
+﻿{
+  "chrome.exe": "Google Chrome",
+  "discord.exe": "Discord",
+  "discordcanary.exe": "Discord Canary",
+  "spotify.exe": "Spotify",
+  "dota2.exe": "Dota 2",
+  "lghub_agent.exe": "Logitech G HUB",
+  "msedge.exe": "Microsoft Edge",
+  "firefox.exe": "Mozilla Firefox",
+  "obs64.exe": "OBS Studio",
+  "cs2.exe": "Counter-Strike 2",
+  "FortniteClient-Win64-Shipping.exe": "Fortnite",
+  "VALORANT-Win64-Shipping.exe": "VALORANT",
+  "ms-teams.exe": "Microsoft Teams",
+  "vlc.exe": "VLC media player"
+}

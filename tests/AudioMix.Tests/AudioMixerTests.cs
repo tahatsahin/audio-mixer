@@ -7,6 +7,48 @@ namespace AudioMix.Tests;
 
 public sealed class AudioMixerTests
 {
+    [Theory]
+    [InlineData(false, ApplicationCategory.Media)]
+    [InlineData(true, ApplicationCategory.Chat)]
+    public async Task InvalidPreferencesDoNotInterruptMixingOrRestoration(
+        bool previouslyLoaded, ApplicationCategory expected)
+    {
+        var directory = Directory.CreateTempSubdirectory("audiomix-audit-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "overrides.json");
+            var preferences = new JsonClassificationPreferences(path);
+            var session = CreateSession("chrome.exe", "browser", 0.8f);
+            var engine = new FakeEngine(session);
+            using var mixer = new AudioMixer(engine, new SessionClassification(preferences));
+
+            if (previouslyLoaded)
+            {
+                await preferences.SetOverrideAsync("Chrome.exe", ApplicationCategory.Chat);
+                await mixer.RefreshAsync();
+            }
+            await File.WriteAllTextAsync(path, "{");
+
+            var changed = await mixer.SetCategoryAsync(expected, new MixLevel(0.5f));
+            Assert.Equal(expected, Assert.Single(changed.Sessions).Category);
+            Assert.Contains("Classification preferences could not be read", Assert.Single(changed.Errors));
+            Assert.Equal(0.4f, engine.Sessions[session.Key].Volume);
+
+            await mixer.RestoreApplicationLevelsAsync();
+            Assert.Equal(0.8f, engine.Sessions[session.Key].Volume);
+            Assert.Equal("{", await File.ReadAllTextAsync(path));
+
+            await File.WriteAllTextAsync(path, """{"chrome.exe":"Other"}""");
+            var recovered = await mixer.RefreshAsync();
+            Assert.Empty(recovered.Errors);
+            Assert.Equal(ApplicationCategory.Other, Assert.Single(recovered.Sessions).Category);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task SnapshotKeepsDeviceAndCategoryStateWithoutActiveSessions()
     {

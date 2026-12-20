@@ -14,6 +14,8 @@ public sealed record PlaybackSession(
     SessionKey Key, uint ProcessId, string? ExecutableName,
     bool IsSystemSounds, SessionState State, float Volume, bool IsMuted)
 {
+    public AudioMix.Core.ApplicationMetadata? Identity { get; init; }
+
     // Revisions increase across sessions for each audio engine instance.
     public ExternalSessionEdit<float>? ExternalVolume { get; init; }
     public ExternalSessionEdit<bool>? ExternalMute { get; init; }

@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../AudioMix.Core/AudioMix.Core.csproj" />
     <EmbeddedResource Include="ClassificationRules.json" />
+    <EmbeddedResource Include="ApplicationNames.json" />
   </ItemGroup>
 </Project>

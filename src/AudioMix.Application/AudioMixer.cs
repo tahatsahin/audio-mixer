@@ -4,20 +4,22 @@ namespace AudioMix.Application;
 
 public readonly record struct MixApplicationId
 {
-    public string? ExecutableName { get; }
+    public string? StableId { get; }
     public bool IsSystemSounds { get; }
     public SessionKey? UnidentifiedSession { get; }
 
-    private MixApplicationId(string? executableName, bool isSystemSounds, SessionKey? unidentifiedSession) =>
-        (ExecutableName, IsSystemSounds, UnidentifiedSession) = (executableName, isSystemSounds, unidentifiedSession);
+    private MixApplicationId(string? stableId, bool isSystemSounds, SessionKey? unidentifiedSession) =>
+        (StableId, IsSystemSounds, UnidentifiedSession) = (stableId, isSystemSounds, unidentifiedSession);
 
     public static MixApplicationId FromSession(PlaybackSession session)
     {
         if (session.IsSystemSounds)
             return new(null, true, null);
-        return string.IsNullOrEmpty(session.ExecutableName)
+        var executable = ExecutableNames.Normalize(session.ExecutableName);
+        var stableId = session.Identity?.StableId ?? (executable is null ? null : "EXE:" + executable);
+        return stableId is null
             ? new(null, false, session.Key)
-            : new(session.ExecutableName.ToUpperInvariant(), false, null);
+            : new(stableId, false, null);
     }
 }
 
@@ -39,6 +41,7 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
     private readonly Dictionary<MixApplicationId, ApplicationState> applications = [];
     private readonly Dictionary<ApplicationCategory, MixControls> categories = [];
     private MixLevel balance = MixLevel.Center;
+    private ApplicationClassifier? lastValidClassifier;
 
     public Task<MixSnapshot> RefreshAsync(CancellationToken cancellationToken = default) =>
         UpdateAsync(null, cancellationToken);
@@ -90,7 +93,21 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
         try
         {
             var snapshot = await engine.GetSnapshotAsync().ConfigureAwait(false);
-            var classified = await classification.ClassifyAsync(snapshot.Sessions, cancellationToken).ConfigureAwait(false);
+            ApplicationClassifier classifier;
+            string? classificationError = null;
+            try
+            {
+                classifier = await classification.LoadClassifierAsync(cancellationToken).ConfigureAwait(false);
+                lastValidClassifier = classifier;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                classifier = lastValidClassifier ??
+                    await classification.LoadBuiltInClassifierAsync(cancellationToken).ConfigureAwait(false);
+                classificationError = $"Classification preferences could not be read. " +
+                    $"Using {(lastValidClassifier is null ? "built-in rules" : "the last valid rules")}. {ex.Message}";
+            }
+            var classified = SessionClassification.Classify(snapshot.Sessions, classifier);
             var groups = classified.GroupBy(item => MixApplicationId.FromSession(item.Session)).ToArray();
             var activeApplications = groups.Select(group => group.Key).ToHashSet();
             foreach (var id in applications.Keys.Where(id =>
@@ -131,7 +148,7 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
             {
                 Devices = snapshot.Devices,
                 Categories = new Dictionary<ApplicationCategory, MixControls>(categories),
-                Errors = snapshot.Errors
+                Errors = classificationError is null ? snapshot.Errors : [.. snapshot.Errors, classificationError]
             };
         }
         finally

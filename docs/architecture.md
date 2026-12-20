@@ -27,8 +27,10 @@ MVVM presentation layer.
 The desktop consumes the audio engine's change channel and reconciles through
 the mixer. It coalesces pending slider edits by control and uses published
 snapshots to refresh controls without sending another edit. Application rows
-group session IDs by the mixer's application identity. Icon lookup runs off
-the dispatcher and uses Windows Shell file icons with an in-app fallback.
+group session IDs by the mixer's application identity. The Windows adapter
+resolves executable and package metadata at session registration. Icon lookup
+runs off the dispatcher and uses the captured Shell sources with a bounded
+cache and distinct in-app fallbacks.
 WPF uses device-independent layout and a PerMonitorV2 application manifest.
 
 ## Audio and settings assumptions
@@ -37,12 +39,11 @@ WPF uses device-independent layout and a PerMonitorV2 application manifest.
   render endpoints. Audio remains routed through Windows and works with
   standard playback devices. The app does not record audio or install a
   virtual driver. [Microsoft Core Audio session model](https://learn.microsoft.com/en-us/windows/win32/coreaudio/audio-sessions)
-- Phase 2 uses exact executable filenames with ordinal case-insensitive
-  matching. An executable override wins over the Windows system-sounds
-  indicator and embedded JSON rules. Unmatched sessions default to Other.
-  Sessions sharing a filename share classification across PIDs and endpoints,
-  while their session keys remain separate for live controls. Distinct
-  applications with the same executable filename share a rule.
+- Classification uses case-insensitive executable basenames with an optional
+  `.exe` suffix. User overrides precede embedded rules, followed by metadata
+  providers and Other. Windows system sounds are recognized from the session
+  flag. A rule still applies to every process with that basename, even when
+  full executable paths distinguish their mixer identities.
 - Phase 3 keeps base volume, category volume, ChatMix balance, application
   mute, and category mute independent. Core computes effective volume as the
   product of base volume, category volume, and the linear ChatMix gain.
@@ -68,7 +69,8 @@ WPF uses device-independent layout and a PerMonitorV2 application manifest.
   changed fields from another context. The mixer consumes each edit once.
   External volume edits become a new base before applying category and balance
   gains. External mute edits change application mute independently.
-- Application mixer state is shared by executable filename. Unidentified
+- Application mixer state groups by packaged app ID or executable path when
+  available, with executable filename as a fallback. Unidentified
   sessions have independent controls, and Windows system sounds have a shared
   identity. The mixer initializes base volume from the first observed session
   and preserves mute if any of the application's initial sessions are muted.

@@ -167,7 +167,10 @@ async Task ControlAsync(IAudioEngine engine, CancellationToken cancellation)
 static string Describe(PlaybackSession session)
 {
     var executable = session.IsSystemSounds ? "System Sounds" : session.ExecutableName ?? "Unknown executable";
-    return $"{executable} (PID {session.ProcessId}) [{session.Key.InstanceId}]";
+    var friendly = session.Identity?.DisplayName;
+    var display = friendly is null || friendly.Equals(executable, StringComparison.OrdinalIgnoreCase)
+        ? executable : $"{friendly} ({executable})";
+    return $"{display} (PID {session.ProcessId}) [{session.Key.InstanceId}]";
 }
 
 async Task PrintAsync(AudioSnapshot snapshot)

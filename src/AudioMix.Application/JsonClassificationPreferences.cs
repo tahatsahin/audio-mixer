@@ -27,8 +27,8 @@ public sealed class JsonClassificationPreferences(string path) : IClassification
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(executableName);
-        if (!ClassificationRules.IsExecutableName(executableName))
-            throw new ArgumentException("Use an executable filename ending in .exe.", nameof(executableName));
+        var normalized = ExecutableNames.Normalize(executableName)
+            ?? throw new ArgumentException("Use an executable filename with or without .exe.", nameof(executableName));
         if (category is { } value && !Enum.IsDefined(value))
             throw new ArgumentOutOfRangeException(nameof(category));
 
@@ -39,9 +39,10 @@ public sealed class JsonClassificationPreferences(string path) : IClassification
         using var writeLock = new FileStream(path + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
         var rules = await LoadRulesAsync(cancellationToken).ConfigureAwait(false);
+        var existingKey = rules.Keys.FirstOrDefault(name => ExecutableNames.Normalize(name) == normalized);
         if (category is { } selected)
-            rules[executableName] = selected;
-        else if (!rules.Remove(executableName))
+            rules[existingKey ?? normalized.ToLowerInvariant()] = selected;
+        else if (existingKey is null || !rules.Remove(existingKey))
             return;
 
         var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
