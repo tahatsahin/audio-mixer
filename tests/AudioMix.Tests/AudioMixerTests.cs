@@ -7,6 +7,132 @@ namespace AudioMix.Tests;
 
 public sealed class AudioMixerTests
 {
+    [Fact]
+    public async Task MovingBalanceAcrossItsRangeRepeatedlyDoesNotDriftAnyBaseVolume()
+    {
+        var game = CreateSession("cs2", "game-1", 0.83f);
+        var anotherGame = CreateSession("CS2.exe", "game-2", 0.83f, endpoint: "headphones");
+        var chat = CreateSession("discord", "chat", 0.67f);
+        var media = CreateSession("chrome", "media", 0.91f);
+        var engine = new FakeEngine(game, anotherGame, chat, media);
+        using var mixer = CreateMixer(engine);
+        await mixer.SetCategoryAsync(ApplicationCategory.Game, new MixLevel(0.7f));
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.6f));
+
+        for (var cycle = 0; cycle < 30; cycle++)
+        {
+            foreach (var position in new[] { 0f, 0.19f, 0.5f, 0.81f, 1f, 0.5f })
+            {
+                var snapshot = await mixer.SetBalanceAsync(new MixLevel(position));
+                Assert.All(snapshot.Sessions.Where(item => item.Category == ApplicationCategory.Game),
+                    item => Assert.Equal(0.83f, item.Application.Volume.Value));
+                Assert.Equal(0.67f, snapshot.Sessions.Single(item => item.Category == ApplicationCategory.Chat).Application.Volume.Value);
+                Assert.Equal(0.91f, engine.Sessions[media.Key].Volume);
+            }
+        }
+
+        Assert.Equal(0.83f * 0.7f, engine.Sessions[game.Key].Volume);
+        Assert.Equal(engine.Sessions[game.Key].Volume, engine.Sessions[anotherGame.Key].Volume);
+        Assert.Equal(0.67f * 0.6f, engine.Sessions[chat.Key].Volume);
+    }
+
+    [Fact]
+    public async Task ZeroBalanceWritesExactZeroAndRestoresAQuietBase()
+    {
+        var session = CreateSession("cs2", "quiet", 0.0001f);
+        var engine = new FakeEngine(session);
+        using var mixer = CreateMixer(engine);
+
+        await mixer.SetBalanceAsync(new MixLevel(0f));
+        Assert.Equal(0f, engine.Sessions[session.Key].Volume);
+        await mixer.SetBalanceAsync(MixLevel.Center);
+        Assert.Equal(session.Volume, engine.Sessions[session.Key].Volume);
+    }
+
+    [Fact]
+    public async Task RestartedApplicationUsesRememberedBaseOnNewDeviceWithoutApplyingDeviceMaster()
+    {
+        var original = CreateSession("cs2", "old", 0.8f);
+        var engine = new FakeEngine(original)
+        {
+            Devices = [new PlaybackDevice("headphones", "Headphones", true) { MasterVolume = 0.15f }]
+        };
+        using var mixer = CreateMixer(engine);
+        await mixer.SetBalanceAsync(new MixLevel(0.25f));
+        await mixer.SetApplicationAsync(MixApplicationId.FromSession(original), muted: true);
+        engine.Sessions.Clear();
+        await mixer.RefreshAsync();
+
+        var restarted = CreateSession("CS2.EXE", "new", 0.14f, endpoint: "headphones") with { ProcessId = 55 };
+        engine.Sessions.Add(restarted.Key, restarted);
+        var snapshot = await mixer.RefreshAsync();
+
+        Assert.Equal(0.15f, Assert.Single(snapshot.Devices).MasterVolume);
+        Assert.Equal(0.8f, Assert.Single(snapshot.Sessions).Application.Volume.Value);
+        Assert.Equal(0.4f, engine.Sessions[restarted.Key].Volume);
+        Assert.True(engine.Sessions[restarted.Key].IsMuted);
+    }
+
+    [Fact]
+    public async Task ReassignmentUsesNewCategoryWithoutRebasingPreviouslyAttenuatedSession()
+    {
+        var original = CreateSession("cs2", "game", 0.8f);
+        var engine = new FakeEngine(original);
+        var preferences = new MutableOverrides();
+        using var mixer = new AudioMixer(engine, new SessionClassification(preferences));
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.5f), muted: true);
+        await mixer.SetBalanceAsync(new MixLevel(0.25f));
+
+        await preferences.SetOverrideAsync("cs2", ApplicationCategory.Chat);
+        var reassigned = Assert.Single((await mixer.RefreshAsync()).Sessions);
+
+        Assert.Equal(ApplicationCategory.Chat, reassigned.Category);
+        Assert.Equal(0.8f, reassigned.Application.Volume.Value);
+        Assert.False(reassigned.Application.IsMuted);
+        Assert.Equal(0.4f, reassigned.Effective.Volume.Value);
+        Assert.True(engine.Sessions[original.Key].IsMuted);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, muted: false);
+        Assert.False(engine.Sessions[original.Key].IsMuted);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExternalSliderEditsWhileAtZeroAreAbsoluteBaseValues(bool categoryAtZero)
+    {
+        var session = CreateSession("discord", "chat", categoryAtZero ? 0.8f : 0f);
+        var engine = new FakeEngine(session);
+        using var mixer = CreateMixer(engine);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, categoryAtZero ? new MixLevel(0f) : MixLevel.Full);
+        var appId = MixApplicationId.FromSession(session);
+        await mixer.SetApplicationAsync(appId, muted: true);
+        Assert.Equal(0f, engine.Sessions[session.Key].Volume);
+
+        engine.ExternalVolume(session.Key, 0.6f);
+        var edited = Assert.Single((await mixer.RefreshAsync()).Sessions);
+
+        Assert.Equal(0.6f, edited.Application.Volume.Value);
+        Assert.True(edited.Application.IsMuted);
+        Assert.Equal(categoryAtZero ? 0f : 0.6f, edited.Effective.Volume.Value);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, MixLevel.Full);
+        await mixer.SetApplicationAsync(appId, muted: false);
+        Assert.Equal(0.6f, engine.Sessions[session.Key].Volume);
+        Assert.False(engine.Sessions[session.Key].IsMuted);
+    }
+
+    [Fact]
+    public void MixerHostAllowsOnlyOneLiveOwnerAndReopensAfterRelease()
+    {
+        var name = $"AudioMix.Tests.{Guid.NewGuid():N}";
+        using (var first = MixerHost.TryAcquire(name))
+        {
+            Assert.NotNull(first);
+            Assert.Null(MixerHost.TryAcquire(name));
+        }
+        using var replacement = MixerHost.TryAcquire(name);
+        Assert.NotNull(replacement);
+    }
+
     [Theory]
     [InlineData(false, ApplicationCategory.Media)]
     [InlineData(true, ApplicationCategory.Chat)]
@@ -347,5 +473,24 @@ public sealed class AudioMixerTests
 
         public Task SetOverrideAsync(string executableName, ApplicationCategory? category,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class MutableOverrides : IClassificationPreferences
+    {
+        private readonly Dictionary<string, ApplicationCategory> rules = [];
+
+        public Task<IReadOnlyDictionary<string, ApplicationCategory>> LoadAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, ApplicationCategory>>(rules);
+
+        public Task SetOverrideAsync(string executableName, ApplicationCategory? category,
+            CancellationToken cancellationToken = default)
+        {
+            if (category is { } value)
+                rules[executableName] = value;
+            else
+                rules.Remove(executableName);
+            return Task.CompletedTask;
+        }
     }
 }

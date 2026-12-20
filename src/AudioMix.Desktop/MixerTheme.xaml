@@ -66,6 +66,7 @@
         <Setter Property="IsSnapToTickEnabled" Value="True" />
         <Setter Property="IsMoveToPointEnabled" Value="True" />
         <Setter Property="Foreground" Value="{StaticResource Mint}" />
+        <Setter Property="Background" Value="{StaticResource Line}" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="Template">
             <Setter.Value>
@@ -84,7 +85,7 @@
                             <Track.IncreaseRepeatButton>
                                 <RepeatButton x:Name="Empty" Height="4" VerticalAlignment="Center"
                                               Template="{StaticResource TrackSegment}"
-                                              Background="{StaticResource Line}"
+                                              Background="{TemplateBinding Background}"
                                               Command="{x:Static Slider.IncreaseLarge}" Focusable="False" />
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
@@ -98,6 +99,8 @@
                                 </Thumb>
                             </Track.Thumb>
                         </Track>
+                        <Border x:Name="FocusRing" BorderBrush="{StaticResource MutedText}" BorderThickness="1"
+                                CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Orientation" Value="Vertical">
@@ -114,6 +117,9 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="SliderArea" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

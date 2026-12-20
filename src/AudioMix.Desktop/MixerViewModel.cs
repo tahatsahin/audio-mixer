@@ -4,14 +4,17 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Channels;
 using System.Windows.Media;
+using System.Windows.Threading;
 using AudioMix.Application;
 using AudioMix.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AudioMix.Desktop;
 
 internal sealed partial class MixerViewModel(
-    IAudioEngine engine, AudioMixer mixer, IClassificationPreferences preferences, ApplicationIcons icons)
+    IAudioEngine engine, AudioMixer mixer, IClassificationPreferences preferences, ApplicationIcons icons,
+    IAudioMeterSource meterSource, int meterHz)
     : ObservableObject
 {
     private readonly CancellationTokenSource lifetime = new();
@@ -22,6 +25,14 @@ internal sealed partial class MixerViewModel(
     private readonly Dictionary<(object Owner, string Property), Func<CancellationToken, Task<MixSnapshot>>>
         pending = [];
     private readonly Dictionary<MixApplicationId, ApplicationStrip> applications = [];
+    private readonly MeterSampler meterSampler = new(meterSource);
+    private readonly DispatcherTimer meterTimer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromSeconds(1d / meterHz)
+    };
+    private IReadOnlyList<MixedSession> meterTopology = [];
+    private Task? meterRead;
+    private bool meterWindowVisible;
     private Task? worker;
     private Task? monitor;
     private bool applying;
@@ -43,15 +54,77 @@ internal sealed partial class MixerViewModel(
     private bool ready;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChatBalancePercent))]
+    [NotifyPropertyChangedFor(nameof(GameBalancePercent))]
     private double balance = 50;
+
+    [ObservableProperty]
+    private int chatGainPercent = 100;
+
+    [ObservableProperty]
+    private int gameGainPercent = 100;
+
+    public int GameBalancePercent => (int)Math.Round(Balance);
+    public int ChatBalancePercent => 100 - GameBalancePercent;
+
+    [RelayCommand]
+    private void ResetBalance() => Balance = 50;
 
     public void Start()
     {
+        meterTimer.Tick += MeterTick;
         Categories = Enum.GetValues<ApplicationCategory>().Select(category => new CategoryStrip(this, category)).ToArray();
         OnPropertyChanged(nameof(Categories));
         worker = RunAsync(lifetime.Token);
         monitor = MonitorAsync(lifetime.Token);
         updates.Writer.TryWrite(true);
+    }
+
+    public void SetMeterVisibility(bool visible)
+    {
+        meterWindowVisible = visible;
+        UpdateMeterPolling();
+    }
+
+    private void UpdateMeterPolling()
+    {
+        var enabled = meterWindowVisible && meterTopology.Count > 0;
+        meterSampler.SetVisible(enabled);
+        if (enabled)
+            meterTimer.Start();
+        else
+        {
+            meterTimer.Stop();
+            ApplyMeters(null);
+        }
+    }
+
+    private void MeterTick(object? sender, EventArgs e)
+    {
+        if (meterRead is null || meterRead.IsCompleted)
+            meterRead = ReadMetersAsync();
+    }
+
+    private async Task ReadMetersAsync()
+    {
+        try
+        {
+            var frame = await meterSampler.SampleAsync(() => meterTopology);
+            if (frame is not null)
+                ApplyMeters(frame);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            ApplyMeters(null);
+        }
+    }
+
+    private void ApplyMeters(MeterFrame? frame)
+    {
+        foreach (var category in Categories)
+            category.Meter.Update(frame?.Categories.GetValueOrDefault(category.Category) ?? default);
+        foreach (var (id, application) in applications)
+            application.Meter.Update(frame?.Applications.GetValueOrDefault(id) ?? default);
     }
 
     partial void OnBalanceChanged(double value) =>
@@ -88,10 +161,13 @@ internal sealed partial class MixerViewModel(
 
     public async Task StopAsync()
     {
+        SetMeterVisibility(false);
+        meterTimer.Tick -= MeterTick;
         lifetime.Cancel();
         try
         {
-            await Task.WhenAll(worker ?? Task.CompletedTask, monitor ?? Task.CompletedTask);
+            await Task.WhenAll(worker ?? Task.CompletedTask, monitor ?? Task.CompletedTask,
+                meterRead ?? Task.CompletedTask);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -158,6 +234,7 @@ internal sealed partial class MixerViewModel(
         try
         {
             hasSnapshot = true;
+            meterTopology = snapshot.Sessions;
             Ready = true;
             Error = snapshot.Errors.LastOrDefault();
             OutputDevice = snapshot.Devices.FirstOrDefault(device => device.IsDefault)?.Name ??
@@ -166,6 +243,8 @@ internal sealed partial class MixerViewModel(
                 device.IsDefault ? $"{device.Name} (default)" : device.Name));
             if (!IsPending(this, nameof(Balance)))
                 Balance = snapshot.Balance.Value * 100d;
+            ChatGainPercent = (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(ApplicationCategory.Chat, snapshot.Balance));
+            GameGainPercent = (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(ApplicationCategory.Game, snapshot.Balance));
 
             var groups = snapshot.Sessions.GroupBy(session => session.ApplicationId).ToArray();
             var active = groups.Select(group => group.Key).ToHashSet();
@@ -191,6 +270,7 @@ internal sealed partial class MixerViewModel(
                     .ToArray();
                 category.SetApplications(rows);
             }
+            UpdateMeterPolling();
         }
         finally
         {
@@ -215,6 +295,7 @@ internal sealed partial class CategoryStrip(MixerViewModel owner, ApplicationCat
     };
 
     public ObservableCollection<ApplicationStrip> Applications { get; } = [];
+    public MeterViewModel Meter { get; } = new();
 
     [ObservableProperty]
     private double volume = 100;
@@ -285,6 +366,7 @@ internal sealed partial class ApplicationStrip : ObservableObject
     }
 
     public string Name { get; }
+    public MeterViewModel Meter { get; } = new();
     public ApplicationIdentityKind Kind { get; }
     public bool CanReassign => executable is not null;
     public IReadOnlyList<CategoryOption> AvailableCategories => Options;
@@ -300,6 +382,9 @@ internal sealed partial class ApplicationStrip : ObservableObject
 
     [ObservableProperty]
     private string sessionSummary = "";
+
+    [ObservableProperty]
+    private string effectiveVolumeSummary = "";
 
     [ObservableProperty]
     private CategoryOption? selectedCategory;
@@ -325,6 +410,9 @@ internal sealed partial class ApplicationStrip : ObservableObject
         if (!owner.IsPending(this, nameof(SelectedCategory)))
             SelectedCategory = OptionFor(member.Category);
         SessionSummary = sessionCount == 1 ? "1 session" : $"{sessionCount} sessions";
+        var low = (int)Math.Round(sessions.Min(item => item.Effective.Volume.Value) * 100);
+        var high = (int)Math.Round(sessions.Max(item => item.Effective.Volume.Value) * 100);
+        EffectiveVolumeSummary = low == high ? $"{low}%" : $"{low}–{high}%";
 
         if (Icon is null)
         {

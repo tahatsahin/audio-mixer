@@ -5,6 +5,24 @@
         WindowStartupLocation="CenterScreen" Background="{StaticResource Canvas}" Foreground="{StaticResource Text}"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
+        <DataTemplate x:Key="ActivityMeter">
+            <DockPanel Margin="0,3" ToolTip="Session peak activity">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Meter.Activity}" Margin="6,0,0,0"
+                           FontSize="10" Foreground="{StaticResource MutedText}" VerticalAlignment="Center" />
+                <ProgressBar Value="{Binding Meter.Percent}" Maximum="100" Height="4" VerticalAlignment="Center"
+                             AutomationProperties.Name="{Binding Name, StringFormat='{}{0} audio activity'}">
+                    <ProgressBar.Template>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Grid x:Name="PART_Track" Background="{StaticResource Line}">
+                                <Border x:Name="PART_Indicator" Background="{StaticResource Mint}"
+                                        HorizontalAlignment="Left" />
+                            </Grid>
+                        </ControlTemplate>
+                    </ProgressBar.Template>
+                </ProgressBar>
+            </DockPanel>
+        </DataTemplate>
+
         <DataTemplate x:Key="ApplicationRow">
             <Border Background="{StaticResource Inset}" BorderBrush="{StaticResource Line}"
                     BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,0,0,7">
@@ -44,16 +62,21 @@
                             <TextBlock Text="{Binding SessionSummary}" FontSize="10" Foreground="{StaticResource MutedText}" />
                         </StackPanel>
                     </Grid>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ActivityMeter}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
                             <ColumnDefinition Width="32" />
                         </Grid.ColumnDefinitions>
-                        <Slider Value="{Binding Volume}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} volume'}" />
+                        <Slider Value="{Binding Volume}" ToolTip="Application base volume"
+                                AutomationProperties.Name="{Binding Name, StringFormat='{}{0} base volume'}" />
                         <TextBlock Grid.Column="1" Text="{Binding Volume, StringFormat={}{0:0}%}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="10"
                                    Foreground="{StaticResource MutedText}" />
                     </Grid>
+                    <TextBlock Text="{Binding EffectiveVolumeSummary, StringFormat='{}Effective level {0}'}"
+                               FontSize="10" Foreground="{StaticResource MutedText}"
+                               ToolTip="Session fader after category volume and ChatMix. Mute and Windows output volume are separate." />
                     <DockPanel Margin="0,4,0,0">
                         <ToggleButton DockPanel.Dock="Right" Margin="5,0,0,0"
                                       Style="{StaticResource MixerMute}" IsChecked="{Binding Muted}"
@@ -102,20 +125,38 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="85" />
                     <ColumnDefinition />
-                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="85" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.ColumnSpan="3" Text="Game / Chat balance" HorizontalAlignment="Center"
                            FontSize="12" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="1" Text="Chat" Foreground="{StaticResource Lavender}" VerticalAlignment="Center" />
-                <Slider Grid.Row="1" Grid.Column="1" Value="{Binding Balance}" IsEnabled="{Binding Ready}"
-                        Foreground="{StaticResource Lavender}" ToolTip="Left favors Chat. Right favors Game."
-                        AutomationProperties.Name="Game / Chat balance" />
-                <TextBlock Grid.Row="1" Grid.Column="2" Text="Game" Foreground="{StaticResource Mint}"
-                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <Button Grid.Column="2" HorizontalAlignment="Right" Padding="7,2"
+                        Background="{StaticResource Inset}" Foreground="{StaticResource Text}"
+                        BorderBrush="{StaticResource Line}" Content="Center" IsEnabled="{Binding Ready}"
+                        Command="{Binding ResetBalanceCommand}" AutomationProperties.Name="Reset ChatMix to center" />
+                <TextBlock Grid.Row="1" Text="{Binding ChatBalancePercent, StringFormat='{}Chat {0}%'}"
+                           Foreground="{StaticResource Lavender}" VerticalAlignment="Center" />
+                <Grid Grid.Row="1" Grid.Column="1">
+                    <Border Width="2" Height="22" Background="{StaticResource MutedText}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <Slider Value="{Binding Balance}" IsEnabled="{Binding Ready}" IsTabStop="True"
+                            Foreground="{StaticResource Lavender}" Background="{StaticResource Mint}"
+                            ToolTip="50/50 leaves Game and Chat unattenuated by ChatMix. Move left to reduce Game, or right to reduce Chat. Use the arrow keys to adjust."
+                            AutomationProperties.Name="Game / Chat balance"
+                            AutomationProperties.HelpText="50/50 center keeps both gains at 100 percent. Left reduces Game, right reduces Chat." />
+                </Grid>
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding GameBalancePercent, StringFormat='{}Game {0}%'}"
+                           Foreground="{StaticResource Mint}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Text="{Binding ChatGainPercent, StringFormat='{}Gain {0}%'}"
+                           Foreground="{StaticResource Lavender}" FontSize="11" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="50/50 leaves both sides unattenuated by ChatMix"
+                           HorizontalAlignment="Center" Foreground="{StaticResource MutedText}" FontSize="11" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding GameGainPercent, StringFormat='{}Gain {0}%'}"
+                           Foreground="{StaticResource Mint}" HorizontalAlignment="Right" FontSize="11" />
             </Grid>
         </Border>
 
@@ -157,7 +198,10 @@
                                 <ToggleButton Grid.Row="2" Style="{StaticResource MixerMute}" IsChecked="{Binding Muted}"
                                               Margin="0,5,0,8"
                                               AutomationProperties.Name="{Binding Name, StringFormat='{}Mute {0} category'}" />
-                                <Border Grid.Row="3" Height="1" Background="{StaticResource Line}" Margin="0,0,0,7" />
+                                <StackPanel Grid.Row="3" Margin="0,0,0,7">
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ActivityMeter}" />
+                                    <Border Height="1" Background="{StaticResource Line}" Margin="0,3,0,0" />
+                                </StackPanel>
                                 <Grid Grid.Row="4">
                                     <TextBlock Text="No sessions" Margin="1,3,0,0" FontSize="11"
                                                Foreground="{StaticResource MutedText}">

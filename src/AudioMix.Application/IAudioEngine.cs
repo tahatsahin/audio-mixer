@@ -2,7 +2,10 @@ using System.Threading.Channels;
 
 namespace AudioMix.Application;
 
-public sealed record PlaybackDevice(string Id, string Name, bool IsDefault);
+public sealed record PlaybackDevice(string Id, string Name, bool IsDefault)
+{
+    public float? MasterVolume { get; init; }
+}
 
 public readonly record struct SessionKey(string DeviceId, string InstanceId);
 

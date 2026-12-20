@@ -32,3 +32,5 @@ guide](docs/windows-audio-verification.md) to check live Windows audio. See the
 [classification guide](docs/classification.md) for rule and override commands
 and the [mixing guide](docs/mixing.md) to verify the mixer. The
 [desktop guide](docs/desktop.md) covers the WPF controls and manual checks.
+See [activity meters](docs/activity-meters.md) for the sampling rate and
+performance checks.

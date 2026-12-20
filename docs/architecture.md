@@ -33,6 +33,11 @@ runs off the dispatcher and uses the captured Shell sources with a bounded
 cache and distinct in-app fallbacks.
 WPF uses device-independent layout and a PerMonitorV2 application manifest.
 
+The desktop samples activity through the separate `IAudioMeterSource` port.
+The Windows adapter reads NAudio session peak meters on its existing MTA worker.
+The desktop uses one shared timer and limits it to one in-flight batch. Meter
+ticks do not rebuild mixer snapshots or write volume. See [activity meters](activity-meters.md).
+
 ## Audio and settings assumptions
 
 - The MVP controls sessions exposed by documented Core Audio APIs on Windows
@@ -69,6 +74,9 @@ WPF uses device-independent layout and a PerMonitorV2 application manifest.
   changed fields from another context. The mixer consumes each edit once.
   External volume edits become a new base before applying category and balance
   gains. External mute edits change application mute independently.
+- A named host lease limits desktop and diagnostics mixing to one writer per
+  Windows session. Endpoint master volume is read-only snapshot metadata
+  and does not participate in the session formula.
 - Application mixer state groups by packaged app ID or executable path when
   available, with executable filename as a fallback. Unidentified
   sessions have independent controls, and Windows system sounds have a shared

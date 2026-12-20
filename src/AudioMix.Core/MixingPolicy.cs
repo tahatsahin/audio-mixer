@@ -22,20 +22,16 @@ public readonly record struct MixControls(MixLevel Volume, bool IsMuted)
 
 public static class MixingPolicy
 {
-    private static float GetGain(ApplicationCategory category, MixLevel categoryVolume, MixLevel balance)
-    {
-        var balanceGain = category switch
+    public static float GetChatMixMultiplier(ApplicationCategory category, MixLevel balance) =>
+        category switch
         {
             ApplicationCategory.Game => Math.Min(1f, 2f * balance.Value),
             ApplicationCategory.Chat => Math.Min(1f, 2f * (1f - balance.Value)),
             _ => 1f
         };
-        return categoryVolume.Value * balanceGain;
-    }
-
     public static MixControls Calculate(MixControls application, MixControls category,
         ApplicationCategory classification, MixLevel balance) =>
-        new(new MixLevel(application.Volume.Value * GetGain(classification, category.Volume, balance)),
+        new(new MixLevel(application.Volume.Value * (category.Volume.Value * GetChatMixMultiplier(classification, balance))),
             application.IsMuted || category.IsMuted);
 
 }

@@ -72,6 +72,19 @@ internal interface ISessionVolume
     void GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
 }
 
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IEndpointMasterVolume
+{
+    // Keep the native vtable prefix through the scalar getter.
+    void RegisterControlChangeNotify(IntPtr callback);
+    void UnregisterControlChangeNotify(IntPtr callback);
+    void GetChannelCount(out uint channels);
+    void SetMasterVolumeLevel(float level, in Guid context);
+    void SetMasterVolumeLevelScalar(float level, in Guid context);
+    void GetMasterVolumeLevel(out float level);
+    void GetMasterVolumeLevelScalar(out float level);
+}
 
 [ComVisible(true), Guid("641DD20B-4D41-49CC-ABA3-174B9477BB08")]
 [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

@@ -12,17 +12,34 @@ mute combine with logical OR. Mute leaves the volume scalar intact.
 | 1.0 | 1.0 | 0.0 |
 
 Gain changes linearly between those points. Media, System, and Other always
-have a ChatMix gain of 1.0.
+have a ChatMix gain of 1.0. The balance labels show slider position. At 50/50,
+both gains are 100%, so ChatMix leaves both sides unattenuated. The effective
+session level shown on the application card also includes application base
+volume and category volume. A card with differing session levels shows a range.
 
-An external Windows volume edit sets a new application base volume. The session
+The Windows output device's master volume is independent of these values.
+AudioMix reads it when taking a device snapshot and shows it in diagnostics
+when available. The mixer neither writes it nor multiplies it into a session
+level. Windows endpoint scalars use an audio-tapered curve.
+[Microsoft endpoint volume documentation](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nf-endpointvolume-iaudioendpointvolume-getmastervolumelevelscalar)
+
+An external Windows volume edit sets a new application base volume, including
+when ChatMix or category gain is zero or the application or category is muted.
+AudioMix applies the latest reported external scalar as an absolute value.
+With zero gain the session output remains zero until the gain rises. A
+Windows edit that produces no change notification cannot be inferred. The session
 slider can settle below the selected value when the category or ChatMix still
 applies attenuation. An external mute edit updates application mute, while a
 category mute still applies. AudioMix identifies its own writes by event
-context and never interprets them as user edits. Session changes and mix
+context and never interprets them as user edits. One desktop or diagnostics
+mix host can write at a time per Windows session. Read-only diagnostics can
+run alongside the mixer. Session changes and mix
 commands are serialized. A departed session can be skipped while existing
 sessions continue to receive updates.
 
-Mix settings last for the current run. When the diagnostics mixer exits normally
+An application that restarts with the same identity inherits its remembered
+base and mute, even on a different device, while AudioMix is running. Mix
+settings last for the current AudioMix run. When the desktop or diagnostics mixer exits normally
 it removes category and balance effects, restoring the current application base
 volume and mute on live sessions. Explicit application changes and external
 changes are reflected in those restored levels. Force-closing the host can
@@ -36,9 +53,16 @@ session. Run from the repository root.
 ```powershell
 dotnet build AudioMix.slnx
 dotnet test AudioMix.slnx --no-build
-dotnet run --project src/AudioMix.Diagnostics --no-build -- mix
+dotnet run --project src/AudioMix.Desktop --no-build
 ```
 
+Tab to the balance slider and use the arrow keys to move it. At both ends,
+check that the indicated gain for the quieter side reaches 0%. Press **Center**
+and confirm 50/50 balance, 100% Chat gain, and 100% Game gain. Lower a category
+fader and compare the application's base and effective readouts.
+
+For numeric diagnostics, close the desktop mixer first and run
+`dotnet run --project src/AudioMix.Diagnostics --no-build -- mix`.
 In the mix prompt, record the displayed base volume and mute of each application
 before changing it. The row number is from the most recent output.
 

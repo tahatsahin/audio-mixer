@@ -54,6 +54,13 @@ try
         return 0;
     }
 
+    using var mixerHost = args[0] == "mix" ? MixerHost.TryAcquire() : null;
+    if (args[0] == "mix" && mixerHost is null)
+    {
+        Console.Error.WriteLine("AudioMix is already mixing in this Windows session.");
+        return 1;
+    }
+
     await using var engine = new WindowsAudioEngine();
     switch (args[0])
     {
@@ -189,7 +196,8 @@ async Task PrintAsync(AudioSnapshot snapshot)
     foreach (var device in snapshot.Devices)
     {
         var marker = device.IsDefault ? " [default multimedia]" : "";
-        Console.WriteLine($"  {device.Name}{marker} [{device.Id}]");
+        var master = device.MasterVolume is { } level ? $" master={level:P0}" : "";
+        Console.WriteLine($"  {device.Name}{marker}{master} [{device.Id}]");
     }
 
     Console.WriteLine($"Sessions ({snapshot.Sessions.Count})");

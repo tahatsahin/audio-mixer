@@ -130,8 +130,9 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
                 {
                     if (effective.IsMuted && !session.IsMuted)
                         await engine.SetMuteAsync(session.Key, true).ConfigureAwait(false);
-                    if (Math.Abs(session.Volume - effective.Volume.Value) > VolumeTolerance)
-                        await engine.SetVolumeAsync(session.Key, new SessionVolume(effective.Volume.Value))
+                    var targetVolume = effective.Volume.Value;
+                    if (Math.Abs(session.Volume - targetVolume) > VolumeTolerance)
+                        await engine.SetVolumeAsync(session.Key, new SessionVolume(targetVolume))
                             .ConfigureAwait(false);
                     if (!effective.IsMuted && session.IsMuted)
                         await engine.SetMuteAsync(session.Key, false).ConfigureAwait(false);

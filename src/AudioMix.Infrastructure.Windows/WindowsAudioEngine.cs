@@ -8,7 +8,7 @@ using static System.Runtime.InteropServices.Marshal;
 
 namespace AudioMix.Infrastructure.Windows;
 
-public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
+public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsyncDisposable
 {
     private const int NotFound = unchecked((int)0x80070490);
     private const uint AllComContexts = 23;
@@ -38,6 +38,42 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
     }
 
     public ChannelReader<bool> Changes => changes.Reader;
+
+    public Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync() =>
+        InvokeAsync<IReadOnlyDictionary<SessionKey, float>>(() =>
+        {
+            var peaks = new Dictionary<SessionKey, float>();
+            foreach (var endpoint in endpoints.Values)
+            {
+                foreach (var session in endpoint.Sessions.Values.ToArray())
+                {
+                    if (session.MeterUnsupported)
+                        continue;
+
+                    try
+                    {
+                        // This wrapper shares the session's RCW and registers no callbacks.
+                        session.MeterControl ??= new AudioSessionControl(session.Control);
+                        if (session.MeterControl.AudioMeterInformation is { } meter)
+                            peaks.Add(session.Key, meter.MasterPeakValue);
+                    }
+                    catch (COMException ex) when (IsDisconnected(ex))
+                    {
+                        RemoveSession(endpoint, session);
+                        SignalChange();
+                    }
+                    catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+                    {
+                        session.MeterUnsupported = true;
+                    }
+                    catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+                    {
+                        // A failed sample is unavailable, rather than a silent signal.
+                    }
+                }
+            }
+            return peaks;
+        });
 
     public Task<AudioSnapshot> GetSnapshotAsync() => InvokeAsync(() =>
     {
@@ -78,7 +114,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
         }
 
         return new AudioSnapshot(
-            endpoints.Values.Select(e => new PlaybackDevice(e.Id, e.Name, e.Id == defaultDevice)).ToArray(),
+            endpoints.Values.Select(ReadPlaybackDevice).ToArray(),
             sessions.ToArray(), errors.ToArray());
     });
 
@@ -250,6 +286,19 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
                         }
                         try { endpoint.Name = ReadFriendlyName(device); }
                         catch (COMException ex) { RecordError("Read playback device name", ex); }
+                        if (endpoint.MasterVolume is null)
+                        {
+                            try
+                            {
+                                device.Activate(typeof(IEndpointMasterVolume).GUID, AllComContexts,
+                                    IntPtr.Zero, out var service);
+                                endpoint.MasterVolume = (IEndpointMasterVolume)service;
+                            }
+                            catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+                            {
+                                // Some endpoints do not expose a master scalar.
+                            }
+                        }
                         if (endpoint.Manager is null)
                             OpenEndpoint(endpoint, device);
                     }
@@ -292,6 +341,25 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
             finally { PropVariantClear(ref value); }
         }
         finally { ReleaseComObject(properties); }
+    }
+
+    private PlaybackDevice ReadPlaybackDevice(Endpoint endpoint)
+    {
+        float? master = null;
+        if (endpoint.MasterVolume is { } volume)
+        {
+            try
+            {
+                volume.GetMasterVolumeLevelScalar(out var value);
+                master = value is >= 0f and <= 1f ? value : null;
+            }
+            catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+            {
+                // An invalidated device has no current master reading.
+            }
+        }
+
+        return new PlaybackDevice(endpoint.Id, endpoint.Name, endpoint.Id == defaultDevice) { MasterVolume = master };
     }
 
     [DllImport("ole32.dll", ExactSpelling = true)]
@@ -407,6 +475,11 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
 
     private void CloseEndpoint(Endpoint endpoint)
     {
+        if (endpoint.MasterVolume is { } master)
+        {
+            endpoint.MasterVolume = null;
+            ReleaseComObject(master);
+        }
         var manager = endpoint.Manager;
         endpoint.Manager = null;
         if (manager is not null)
@@ -430,7 +503,11 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
         endpoint.Sessions.Remove(session.Key.InstanceId);
         try { ThrowExceptionForHR(session.Control.UnregisterAudioSessionNotification(session.Callback!)); }
         catch (COMException ex) { RecordError("Unregister session", ex); }
-        finally { ReleaseComObject(session.Control); }
+        finally
+        {
+            session.MeterControl?.Dispose();
+            ReleaseComObject(session.Control);
+        }
     }
 
     private void SignalChange() => changes.Writer.TryWrite(true);
@@ -450,6 +527,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
         public string Id { get; } = id;
         public string Name { get; set; } = "Unknown";
         public ISessionManager? Manager { get; set; }
+        public IEndpointMasterVolume? MasterVolume { get; set; }
         public SessionCreatedCallback? Callback { get; set; }
         public Dictionary<string, Session> Sessions { get; } = new(StringComparer.Ordinal);
     }
@@ -457,6 +535,8 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
     private sealed record Session(SessionKey Key, IAudioSessionControl Control, ISessionVolume Volume,
         ApplicationMetadata Identity, bool IsSystemSounds)
     {
+        public AudioSessionControl? MeterControl { get; set; }
+        public bool MeterUnsupported { get; set; }
         public SessionNotifications? Callback { get; set; }
         public float NotifiedVolume { get; set; }
         public bool NotifiedMute { get; set; }
