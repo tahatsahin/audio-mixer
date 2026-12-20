@@ -39,7 +39,8 @@ internal sealed class SessionCreatedCallback(Func<IntPtr, bool> enqueue) : ISess
 }
 
 [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-internal sealed class SessionNotifications(Action changed, Action ended, Guid writeContext) : IAudioSessionEvents
+internal sealed class SessionNotifications(
+    Action changed, Action ended, Action<float, bool, Guid> volumeChanged) : IAudioSessionEvents
 {
     public int OnStateChanged(AudioSessionState state)
     {
@@ -58,8 +59,7 @@ internal sealed class SessionNotifications(Action changed, Action ended, Guid wr
 
     public int OnSimpleVolumeChanged(float volume, bool muted, ref Guid context)
     {
-        if (context != writeContext)
-            changed();
+        volumeChanged(volume, muted, context);
         return 0;
     }
 

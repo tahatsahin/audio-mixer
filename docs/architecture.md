@@ -5,8 +5,8 @@
 | Project | Target | Direct project references | Responsibility |
 | --- | --- | --- | --- |
 | Core | net10.0 | None | Domain models and deterministic classification and mixing policies |
-| Application | net10.0 | Core | Use cases, orchestration, and ports for audio and settings |
-| Infrastructure.Windows | net10.0-windows | Application | NAudio and documented Core Audio adapters, Windows application identity, and JSON settings storage |
+| Application | net10.0 | Core | Use cases, audio and settings ports, embedded classification rules, and portable JSON preferences |
+| Infrastructure.Windows | net10.0-windows | Application | NAudio and documented Core Audio adapters and Windows session metadata |
 | Desktop | net10.0-windows | Application, Infrastructure.Windows | WPF views, CommunityToolkit.Mvvm ViewModels, and dependency injection composition root |
 | Diagnostics | net10.0-windows | Application, Infrastructure.Windows | Console host for live session inspection and control |
 | Tests | net10.0 | Core, Application | xUnit tests for policies and use cases using fake adapters |
@@ -29,17 +29,17 @@ as a library until it gets an application entry point.
   render endpoints. Audio remains routed through Windows and works with
   standard playback devices. The app does not record audio or install a
   virtual driver. [Microsoft Core Audio session model](https://learn.microsoft.com/en-us/windows/win32/coreaudio/audio-sessions)
-- A single application can own several sessions. Application preferences
-  use a stable application identity where available. Session instance and
-  endpoint identity are tracked separately for live controls.
-- Classification uses application metadata and rules, with manual overrides
-  taking precedence and a fallback for unknown applications. Game/Chat
-  balance applies to the assigned categories. Streams mixed into one session
-  share its controls.
-- Effective volume is derived from the application's base volume, category
-  volume, and applicable balance gain. Recompute from the base on each change
-  and preserve user mute preferences. The exact balance curve and how external
-  volume changes update the base are decisions for the mixing phase.
+- Phase 2 uses exact executable filenames with ordinal case-insensitive
+  matching. An executable override wins over the Windows system-sounds
+  indicator and embedded JSON rules. Unmatched sessions default to Other.
+  Sessions sharing a filename share classification across PIDs and endpoints,
+  while their session keys remain separate for live controls. Distinct
+  applications with the same executable filename share a rule.
+- Phase 3 keeps base volume, category volume, ChatMix balance, application
+  mute, and category mute independent. Core computes effective volume as the
+  product of base volume, category volume, and the linear ChatMix gain.
+  Effective mute is the logical OR of the application and category flags.
+  The coordinator always evaluates from its stored application base.
 - Phase 1 tracks every active render endpoint and marks the Windows
   multimedia-role default. Sessions are keyed by endpoint and Core Audio
   session instance ID. PID and executable name are metadata. Windows may
@@ -54,11 +54,20 @@ as a library until it gets an application entry point.
   is queued to the worker or signals the bounded change channel. Consumers
   read fresh snapshots after invalidation. The channel can coalesce bursts.
   [Core Audio session notification requirements](https://learn.microsoft.com/en-us/windows/win32/api/audiopolicy/nf-audiopolicy-iaudiosessionmanager2-registersessionnotification)
-- Writes target the requested session only. Volume and mute use independent
-  setters. The adapter tags its writes with a unique event context, ignores
-  the corresponding callback, and publishes one invalidation after a
-  successful write. Phase 1 exposes the current Windows session scalar.
-  Application base-volume tracking starts with the mixing phase.
-- Persist user preferences in per-user JSON through an Application port.
-  Live sessions and effective volumes are runtime state. Exact file location,
-  schema, and recovery behavior will be defined with the persistence adapter.
+- Writes target the requested session only. The Windows adapter tags its
+  writes with a unique event context. It keeps the notification baseline
+  current for those writes and publishes revisioned external edits only for
+  changed fields from another context. The mixer consumes each edit once.
+  External volume edits become a new base before applying category and balance
+  gains. External mute edits change application mute independently.
+- Application mixer state is shared by executable filename. Unidentified
+  sessions have independent controls, and Windows system sounds have a shared
+  identity. The mixer initializes base volume from the first observed session
+  and preserves mute if any of the application's initial sessions are muted.
+  Later sessions inherit the established values. Mixing state is in memory.
+  See the [mixing guide](mixing.md) for lifecycle and verification details.
+- Classification preferences are per-user JSON behind an Application port.
+  The portable file adapter uses an exclusive writer lock and same-directory
+  replacement so readers see complete preference snapshots. Audio session
+  metadata is supplied by the existing audio port. The classifier has no
+  dependency on Windows, audio drivers, or the file system.

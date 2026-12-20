@@ -28,6 +28,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
     private IDeviceEnumerator? devices;
     private string? defaultDevice;
     private int topologyQueued;
+    private long externalRevision;
 
     public WindowsAudioEngine()
     {
@@ -61,7 +62,11 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
                     sessions.Add(new PlaybackSession(session.Key, session.ProcessId, session.Executable,
                         session.IsSystemSounds,
                         state == AudioSessionState.AudioSessionStateActive ? SessionState.Active : SessionState.Inactive,
-                        volume, muted));
+                        volume, muted)
+                    {
+                        ExternalVolume = session.ExternalVolume,
+                        ExternalMute = session.ExternalMute
+                    });
                 }
                 catch (COMException ex)
                 {
@@ -88,7 +93,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
         EnsureStarted();
         if (!endpoints.TryGetValue(key.DeviceId, out var endpoint) ||
             !endpoint.Sessions.TryGetValue(key.InstanceId, out var session))
-            throw new KeyNotFoundException("The audio session is no longer available.");
+            throw new AudioSessionUnavailableException("The audio session is no longer available.");
 
         try
         {
@@ -97,7 +102,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
             {
                 RemoveSession(endpoint, session);
                 SignalChange();
-                throw new KeyNotFoundException("The audio session has expired.");
+                throw new AudioSessionUnavailableException("The audio session has expired.");
             }
             write(session.Volume);
         }
@@ -105,7 +110,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
         {
             RemoveSession(endpoint, session);
             SignalChange();
-            throw new InvalidOperationException("The audio session disconnected.", ex);
+            throw new AudioSessionUnavailableException("The audio session disconnected.", ex);
         }
         SignalChange();
         return true;
@@ -356,11 +361,16 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
             var system = details.IsSystemSoundsSession() == 0;
             var session = new Session(new SessionKey(endpoint.Id, instanceId), control, volume,
                 pid, system ? null : ResolveExecutable(pid), system);
+            volume.GetMasterVolume(out var initialVolume);
+            volume.GetMute(out var initialMute);
+            session.NotifiedVolume = initialVolume;
+            session.NotifiedMute = initialMute;
             session.Callback = new SessionNotifications(SignalChange, () => work.Writer.TryWrite(() =>
             {
                 RemoveSession(endpoint, session);
                 SignalChange();
-            }), writeContext);
+            }), (newVolume, muted, context) =>
+                work.Writer.TryWrite(() => ObserveVolumeNotification(endpoint, session, newVolume, muted, context)));
             ThrowExceptionForHR(control.RegisterAudioSessionNotification(session.Callback));
             endpoint.Sessions.Add(instanceId, session);
             retained = true;
@@ -374,6 +384,25 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
             if (!retained)
                 ReleaseComObject(control);
         }
+    }
+
+    private void ObserveVolumeNotification(Endpoint endpoint, Session session, float volume, bool muted,
+        Guid context)
+    {
+        if (!endpoint.Sessions.TryGetValue(session.Key.InstanceId, out var current) ||
+            !ReferenceEquals(current, session))
+            return;
+
+        if (context != writeContext)
+        {
+            if (session.NotifiedVolume != volume)
+                session.ExternalVolume = new(++externalRevision, volume);
+            if (session.NotifiedMute != muted)
+                session.ExternalMute = new(++externalRevision, muted);
+            SignalChange();
+        }
+        session.NotifiedVolume = volume;
+        session.NotifiedMute = muted;
     }
 
     private void CloseEndpoint(Endpoint endpoint)
@@ -444,5 +473,9 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAsyncDisposable
         uint ProcessId, string? Executable, bool IsSystemSounds)
     {
         public SessionNotifications? Callback { get; set; }
+        public float NotifiedVolume { get; set; }
+        public bool NotifiedMute { get; set; }
+        public ExternalSessionEdit<float>? ExternalVolume { get; set; }
+        public ExternalSessionEdit<bool>? ExternalMute { get; set; }
     }
 }

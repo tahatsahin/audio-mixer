@@ -1,0 +1,13 @@
+﻿{
+  "cs2.exe": "Game",
+  "FortniteClient-Win64-Shipping.exe": "Game",
+  "VALORANT-Win64-Shipping.exe": "Game",
+  "Discord.exe": "Chat",
+  "Teams.exe": "Chat",
+  "ms-teams.exe": "Chat",
+  "ts3client_win64.exe": "Chat",
+  "Spotify.exe": "Media",
+  "vlc.exe": "Media",
+  "wmplayer.exe": "Media",
+  "SystemSettings.exe": "System"
+}

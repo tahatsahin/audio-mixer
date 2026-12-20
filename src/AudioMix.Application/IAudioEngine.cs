@@ -8,9 +8,19 @@ public readonly record struct SessionKey(string DeviceId, string InstanceId);
 
 public enum SessionState { Inactive, Active }
 
+public readonly record struct ExternalSessionEdit<T>(long Revision, T Value);
+
 public sealed record PlaybackSession(
     SessionKey Key, uint ProcessId, string? ExecutableName,
-    bool IsSystemSounds, SessionState State, float Volume, bool IsMuted);
+    bool IsSystemSounds, SessionState State, float Volume, bool IsMuted)
+{
+    // Revisions increase across sessions for each audio engine instance.
+    public ExternalSessionEdit<float>? ExternalVolume { get; init; }
+    public ExternalSessionEdit<bool>? ExternalMute { get; init; }
+}
+
+public sealed class AudioSessionUnavailableException(string message, Exception? inner = null)
+    : InvalidOperationException(message, inner);
 
 public sealed record AudioSnapshot(
     IReadOnlyList<PlaybackDevice> Devices, IReadOnlyList<PlaybackSession> Sessions,

@@ -1,15 +1,25 @@
 ﻿using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using AudioMix.Application;
+using AudioMix.Core;
 using AudioMix.Infrastructure.Windows;
 
-if (args.Length != 1 || args[0] is not ("list" or "watch" or "control"))
+var preferences = new JsonClassificationPreferences(JsonClassificationPreferences.DefaultPath);
+var classification = new SessionClassification(preferences);
+
+if (args is not ["list" or "watch" or "control" or "mix"] &&
+    args is not ["classify", _] &&
+    args is not ["override", "set", _, _] &&
+    args is not ["override", "remove", _])
 {
-    Console.Error.WriteLine("Usage: AudioMix.Diagnostics list|watch|control");
+    Console.Error.WriteLine("Usage: AudioMix.Diagnostics list|watch|control|mix");
+    Console.Error.WriteLine("       AudioMix.Diagnostics classify <executable>");
+    Console.Error.WriteLine("       AudioMix.Diagnostics override set <executable> <Game|Chat|Media|System|Other>");
+    Console.Error.WriteLine("       AudioMix.Diagnostics override remove <executable>");
     return 2;
 }
 
-await using var engine = new WindowsAudioEngine();
 using var cancellation = new CancellationTokenSource();
 ConsoleCancelEventHandler cancel = (_, e) =>
 {
@@ -19,16 +29,45 @@ ConsoleCancelEventHandler cancel = (_, e) =>
 Console.CancelKeyPress += cancel;
 try
 {
+    if (args is ["classify", var executable])
+    {
+        var classifier = await classification.LoadClassifierAsync(cancellation.Token);
+        Console.WriteLine(classifier.Classify(executable));
+        return 0;
+    }
+
+    if (args is ["override", "set", var name, var categoryName])
+    {
+        if (!Enum.TryParse<ApplicationCategory>(categoryName, ignoreCase: true, out var category) ||
+            !string.Equals(Enum.GetName(category), categoryName, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("Choose Game, Chat, Media, System, or Other.");
+            return 2;
+        }
+        await preferences.SetOverrideAsync(name, category, cancellation.Token);
+        return 0;
+    }
+
+    if (args is ["override", "remove", var removedName])
+    {
+        await preferences.SetOverrideAsync(removedName, null, cancellation.Token);
+        return 0;
+    }
+
+    await using var engine = new WindowsAudioEngine();
     switch (args[0])
     {
         case "list":
-            Print(await engine.GetSnapshotAsync());
+            await PrintAsync(await engine.GetSnapshotAsync());
             break;
         case "watch":
             await WatchAsync(engine, cancellation.Token);
             break;
         case "control":
             await ControlAsync(engine, cancellation.Token);
+            break;
+        case "mix":
+            await MixConsole.RunAsync(engine, classification, cancellation.Token);
             break;
     }
     return 0;
@@ -42,15 +81,20 @@ catch (COMException ex)
     Console.Error.WriteLine($"Core Audio error 0x{ex.HResult:X8}: {ex.Message}");
     return 1;
 }
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+{
+    Console.Error.WriteLine(ex.Message);
+    return 1;
+}
 finally
 {
     Console.CancelKeyPress -= cancel;
 }
 
-static async Task WatchAsync(IAudioEngine engine, CancellationToken cancellation)
+async Task WatchAsync(IAudioEngine engine, CancellationToken cancellation)
 {
     var previous = await engine.GetSnapshotAsync();
-    Print(previous);
+    await PrintAsync(previous);
     while (await engine.Changes.WaitToReadAsync(cancellation))
     {
         engine.Changes.TryRead(out _);
@@ -62,15 +106,15 @@ static async Task WatchAsync(IAudioEngine engine, CancellationToken cancellation
         foreach (var session in previous.Sessions.Where(s => !after.Contains(s.Key)))
             Console.WriteLine($"Session removed: {Describe(session)}");
         Console.WriteLine($"--- {DateTimeOffset.Now:HH:mm:ss} ---");
-        Print(current);
+        await PrintAsync(current);
         previous = current;
     }
 }
 
-static async Task ControlAsync(IAudioEngine engine, CancellationToken cancellation)
+async Task ControlAsync(IAudioEngine engine, CancellationToken cancellation)
 {
     var snapshot = await engine.GetSnapshotAsync();
-    Print(snapshot);
+    await PrintAsync(snapshot);
     Console.WriteLine("Commands: list | volume <session-number> <0..1> | mute <session-number> on|off | quit");
     while (true)
     {
@@ -84,7 +128,7 @@ static async Task ControlAsync(IAudioEngine engine, CancellationToken cancellati
         if (words is ["list"])
         {
             snapshot = await engine.GetSnapshotAsync();
-            Print(snapshot);
+            await PrintAsync(snapshot);
             continue;
         }
 
@@ -110,7 +154,7 @@ static async Task ControlAsync(IAudioEngine engine, CancellationToken cancellati
             }
 
             snapshot = await engine.GetSnapshotAsync();
-            Print(snapshot);
+            await PrintAsync(snapshot);
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or
             KeyNotFoundException or ArgumentOutOfRangeException)
@@ -126,8 +170,18 @@ static string Describe(PlaybackSession session)
     return $"{executable} (PID {session.ProcessId}) [{session.Key.InstanceId}]";
 }
 
-static void Print(AudioSnapshot snapshot)
+async Task PrintAsync(AudioSnapshot snapshot)
 {
+    IReadOnlyList<ClassifiedSession>? classifications = null;
+    try
+    {
+        classifications = await classification.ClassifyAsync(snapshot.Sessions, cancellation.Token);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+    {
+        Console.Error.WriteLine($"Classification preferences unavailable: {ex.Message}");
+    }
+
     Console.WriteLine($"Playback devices ({snapshot.Devices.Count})");
     foreach (var device in snapshot.Devices)
     {
@@ -139,8 +193,9 @@ static void Print(AudioSnapshot snapshot)
     for (var index = 0; index < snapshot.Sessions.Count; index++)
     {
         var session = snapshot.Sessions[index];
+        var category = classifications?[index].Category.ToString() ?? "Unavailable";
         Console.WriteLine(FormattableString.Invariant(
-            $"  {index + 1}. {Describe(session)} {session.State} volume={session.Volume:0.######} mute={session.IsMuted} endpoint={session.Key.DeviceId}"));
+            $"  {index + 1}. {Describe(session)} category={category} {session.State} volume={session.Volume:0.######} mute={session.IsMuted} endpoint={session.Key.DeviceId}"));
     }
 
     foreach (var error in snapshot.Errors)
