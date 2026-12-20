@@ -1,0 +1,12 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AudioMix.Core/AudioMix.Core.csproj" />
+    <Project Path="src/AudioMix.Application/AudioMix.Application.csproj" />
+    <Project Path="src/AudioMix.Infrastructure.Windows/AudioMix.Infrastructure.Windows.csproj" />
+    <Project Path="src/AudioMix.Desktop/AudioMix.Desktop.csproj" />
+    <Project Path="src/AudioMix.Diagnostics/AudioMix.Diagnostics.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AudioMix.Tests/AudioMix.Tests.csproj" />
+  </Folder>
+</Solution>
