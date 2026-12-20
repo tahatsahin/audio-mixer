@@ -196,8 +196,11 @@ async Task PrintAsync(AudioSnapshot snapshot)
     foreach (var device in snapshot.Devices)
     {
         var marker = device.IsDefault ? " [default multimedia]" : "";
+        if (device.IsDefaultCommunications) marker += " [default communications]";
+        if (!device.IsAvailable) marker += " [unavailable]";
         var master = device.MasterVolume is { } level ? $" master={level:P0}" : "";
-        Console.WriteLine($"  {device.Name}{marker}{master} [{device.Id}]");
+        var mute = device.MasterMuted is { } muted ? $" masterMuted={muted}" : "";
+        Console.WriteLine($"  {device.Name}{marker}{master}{mute} [{device.Id}]");
     }
 
     Console.WriteLine($"Sessions ({snapshot.Sessions.Count})");

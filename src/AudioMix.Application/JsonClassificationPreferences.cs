@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using AudioMix.Core;
 
@@ -45,23 +45,19 @@ public sealed class JsonClassificationPreferences(string path) : IClassification
         else if (existingKey is null || !rules.Remove(existingKey))
             return;
 
-        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew,
-                FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true))
-            {
-                await JsonSerializer.SerializeAsync(stream, rules, WriteOptions, cancellationToken)
-                    .ConfigureAwait(false);
-                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporaryPath);
-        }
+        await AtomicJson.WriteAsync(path, rules, WriteOptions, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ResetAllAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var writeLock = new FileStream(path + ".lock", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None);
+        // Keep invalid user data intact rather than silently replacing it.
+        await LoadRulesAsync(cancellationToken).ConfigureAwait(false);
+        await AtomicJson.WriteAsync(path, new Dictionary<string, ApplicationCategory>(),
+            WriteOptions, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Dictionary<string, ApplicationCategory>> LoadRulesAsync(

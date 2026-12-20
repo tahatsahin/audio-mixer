@@ -4,7 +4,10 @@ namespace AudioMix.Application;
 
 public sealed record PlaybackDevice(string Id, string Name, bool IsDefault)
 {
+    public bool IsAvailable { get; init; } = true;
+    public bool IsDefaultCommunications { get; init; }
     public float? MasterVolume { get; init; }
+    public bool? MasterMuted { get; init; }
 }
 
 public readonly record struct SessionKey(string DeviceId, string InstanceId);
@@ -39,4 +42,17 @@ public interface IAudioEngine
     Task<AudioSnapshot> GetSnapshotAsync();
     Task SetVolumeAsync(SessionKey key, SessionVolume volume);
     Task SetMuteAsync(SessionKey key, bool muted);
+}
+
+public interface IPlaybackEndpointControl
+{
+    Task SetEndpointVolumeAsync(string endpointId, SessionVolume volume);
+    Task SetEndpointMuteAsync(string endpointId, bool muted);
+    Task RecoverEndpointsAsync(CancellationToken cancellationToken);
+}
+
+public interface IConditionalSessionControl
+{
+    Task SetVolumeIfCurrentAsync(SessionKey key, SessionVolume expected, SessionVolume replacement);
+    Task SetMuteIfCurrentAsync(SessionKey key, bool expected, bool replacement);
 }

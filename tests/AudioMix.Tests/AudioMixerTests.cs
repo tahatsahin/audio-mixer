@@ -8,6 +8,161 @@ namespace AudioMix.Tests;
 public sealed class AudioMixerTests
 {
     [Fact]
+    public async Task SessionPreferencesSurviveHostRestartAndNeverPersistUnidentifiedSessions()
+    {
+        var known = CreateSession("discord", "known", 0.8f);
+        var unknown = CreateSession(null, "temporary", 0.4f);
+        var firstEngine = new FakeEngine(known, unknown);
+        using var first = CreateMixer(firstEngine);
+        await first.SetApplicationAsync(MixApplicationId.FromSession(known), new MixLevel(0.7f), muted: true);
+        await first.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.5f), muted: true);
+        var state = await first.SetBalanceAsync(new MixLevel(0.75f));
+        Assert.Equal("EXE:DISCORD.EXE", Assert.Single(state.Mixer.Applications).Key);
+
+        var secondEngine = new FakeEngine(known with { Key = new SessionKey("speakers", "new"), ProcessId = 200 });
+        using var second = new AudioMixer(secondEngine, new SessionClassification(new NoOverrides()), saved: state.Mixer);
+        var restored = Assert.Single((await second.RefreshAsync()).Sessions);
+        Assert.Equal(0.7f, restored.Application.Volume.Value);
+        Assert.True(restored.Application.IsMuted);
+        Assert.True(restored.CategoryControls.IsMuted);
+        Assert.Equal(0.175f, restored.Effective.Volume.Value);
+
+        var reset = await second.ResetMixerAsync();
+        Assert.Equal(0.5f, reset.Balance.Value);
+        Assert.Empty(reset.Categories);
+        Assert.Equal(MixControls.Default, Assert.Single(reset.Sessions).Application);
+    }
+
+    [Fact]
+    public async Task RestoreOriginalDoesNotOverwriteAChangeWaitingForItsWindowsNotification()
+    {
+        var session = CreateSession("discord", "chat", 0.8f);
+        var engine = new FakeEngine(session);
+        using var mixer = CreateMixer(engine);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.5f), muted: true);
+        engine.Sessions[session.Key] = engine.Sessions[session.Key] with { Volume = 0.67f, IsMuted = false };
+        var writes = engine.VolumeWrites;
+        var muteWrites = engine.MuteWrites;
+
+        var saved = await mixer.FinishAsync(MixerExitBehavior.RestoreOriginal);
+
+        Assert.Equal(0.67f, engine.Sessions[session.Key].Volume);
+        Assert.False(engine.Sessions[session.Key].IsMuted);
+        Assert.Equal(writes, engine.VolumeWrites);
+        Assert.Equal(muteWrites, engine.MuteWrites);
+        Assert.Equal(new StoredLevel(0.67f, false), saved.Applications["EXE:DISCORD.EXE"]);
+    }
+
+    [Theory]
+    [InlineData(MixerExitBehavior.RemoveMixEffects, 0.7f)]
+    [InlineData(MixerExitBehavior.RestoreOriginal, 0.8f)]
+    [InlineData(MixerExitBehavior.LeaveOutput, 0.35f)]
+    public async Task ExitModeAppliesOnlyToOwnedOutputAndKeepsPersistedBase(MixerExitBehavior behavior, float output)
+    {
+        var session = CreateSession("discord", "chat", 0.8f);
+        var engine = new FakeEngine(session);
+        using var mixer = CreateMixer(engine);
+        await mixer.SetApplicationAsync(MixApplicationId.FromSession(session), new MixLevel(0.7f), muted: true);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.5f));
+
+        var state = await mixer.FinishAsync(behavior);
+
+        Assert.Equal(output, engine.Sessions[session.Key].Volume);
+        Assert.Equal(behavior != MixerExitBehavior.RestoreOriginal, engine.Sessions[session.Key].IsMuted);
+        Assert.Equal(new StoredLevel(0.7f, true), state.Applications["EXE:DISCORD.EXE"]);
+    }
+
+    [Fact]
+    public async Task FollowModeTracksPlaybackRoleAndRestoresThePreviousEndpoint()
+    {
+        var speakers = CreateSession("cs2", "speakers-instance", 0.8f);
+        var headset = CreateSession("discord", "headset-instance", 0.6f, endpoint: "headset");
+        var engine = new FakeEngine(speakers, headset)
+        {
+            Devices =
+            [
+                new("speakers", "Speakers", true) { MasterVolume = 0.2f },
+                new("headset", "Headset", false) { IsDefaultCommunications = true }
+            ]
+        };
+        using var mixer = new AudioMixer(engine, new SessionClassification(new NoOverrides()),
+            PlaybackSelection.FollowDefault);
+
+        var first = await mixer.SetBalanceAsync(new MixLevel(0.25f));
+        Assert.Equal("speakers", first.MonitoredEndpointId);
+        Assert.Equal(speakers.Key, Assert.Single(first.Sessions).Session.Key);
+        Assert.Equal(1, first.OtherEndpointSessionCount);
+        Assert.Equal(0.4f, engine.Sessions[speakers.Key].Volume);
+        Assert.Equal(0.6f, engine.Sessions[headset.Key].Volume);
+
+        await mixer.SetCategoryAsync(ApplicationCategory.Game, muted: true);
+        engine.Devices = [new("speakers", "Speakers", false), new("headset", "Headset", true)];
+        var switched = await mixer.SetBalanceAsync(new MixLevel(0.75f));
+        Assert.Equal("headset", switched.MonitoredEndpointId);
+        Assert.Equal(headset.Key, Assert.Single(switched.Sessions).Session.Key);
+        Assert.Equal(0.8f, engine.Sessions[speakers.Key].Volume);
+        Assert.False(engine.Sessions[speakers.Key].IsMuted);
+        Assert.Equal(0.3f, engine.Sessions[headset.Key].Volume);
+    }
+
+    [Fact]
+    public async Task ManualSelectionWaitsForItsOwnEndpointWithoutFallingBack()
+    {
+        var local = CreateSession("discord", "local", 0.8f);
+        var remote = CreateSession("discord", "remote", 0.6f, endpoint: "usb");
+        var engine = new FakeEngine(local)
+        {
+            Devices = [new("speakers", "Speakers", true), new("usb", "USB headset", false) { IsAvailable = false }]
+        };
+        using var mixer = new AudioMixer(engine, new SessionClassification(new NoOverrides()),
+            PlaybackSelection.FollowDefault);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.5f));
+        var disconnected = await mixer.SelectPlaybackEndpointAsync(new("usb"));
+        Assert.Null(disconnected.MonitoredEndpointId);
+        Assert.Empty(disconnected.Sessions);
+        Assert.Equal(0.8f, engine.Sessions[local.Key].Volume);
+
+        engine.Devices = [new("speakers", "Speakers", true), new("usb", "USB headset", false)];
+        engine.Sessions.Add(remote.Key, remote);
+        var reconnected = await mixer.RefreshAsync();
+        Assert.Equal("usb", reconnected.MonitoredEndpointId);
+        Assert.Equal(remote.Key, Assert.Single(reconnected.Sessions).Session.Key);
+        Assert.Equal(0.4f, engine.Sessions[remote.Key].Volume);
+        Assert.Equal(0.8f, engine.Sessions[local.Key].Volume);
+
+        engine.Devices = [new("speakers", "Speakers", true)];
+        engine.Sessions.Remove(remote.Key);
+        Assert.Null((await mixer.RefreshAsync()).MonitoredEndpointId);
+        Assert.Equal(0.8f, engine.Sessions[local.Key].Volume);
+
+        engine.Devices = [new("speakers", "Speakers", true), new("usb", "USB headset", false)];
+        engine.Sessions.Add(remote.Key, remote);
+        Assert.Equal("usb", (await mixer.RefreshAsync()).MonitoredEndpointId);
+
+        var following = await mixer.SelectPlaybackEndpointAsync(PlaybackSelection.FollowDefault);
+        Assert.Equal("speakers", following.MonitoredEndpointId);
+        Assert.Equal(0.8f, engine.Sessions[remote.Key].Volume);
+    }
+
+    [Fact]
+    public async Task CommunicationsDefaultAloneDoesNotEstablishAMonitoredEndpoint()
+    {
+        var session = CreateSession("discord", "one", 0.8f);
+        var engine = new FakeEngine(session)
+        {
+            Devices = [new("speakers", "Speakers", false) { IsDefaultCommunications = true, MasterMuted = true }]
+        };
+        using var mixer = new AudioMixer(engine, new SessionClassification(new NoOverrides()),
+            PlaybackSelection.FollowDefault);
+        var snapshot = await mixer.SetBalanceAsync(new MixLevel(1f));
+
+        Assert.Null(snapshot.MonitoredEndpointId);
+        Assert.Empty(snapshot.Sessions);
+        Assert.Equal(0, engine.VolumeWrites);
+        Assert.Equal(0, engine.MuteWrites);
+    }
+
+    [Fact]
     public async Task MovingBalanceAcrossItsRangeRepeatedlyDoesNotDriftAnyBaseVolume()
     {
         var game = CreateSession("cs2", "game-1", 0.83f);
@@ -398,7 +553,7 @@ public sealed class AudioMixerTests
         private long revision;
 
         public Dictionary<SessionKey, PlaybackSession> Sessions { get; } = sessions.ToDictionary(s => s.Key);
-        public IReadOnlyList<PlaybackDevice> Devices { get; init; } = [];
+        public IReadOnlyList<PlaybackDevice> Devices { get; set; } = [];
         public Channel<float> WrittenVolumes { get; } = Channel.CreateUnbounded<float>();
         public ChannelReader<bool> Changes => changes.Reader;
         public int VolumeWrites { get; private set; }

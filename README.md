@@ -32,5 +32,11 @@ guide](docs/windows-audio-verification.md) to check live Windows audio. See the
 [classification guide](docs/classification.md) for rule and override commands
 and the [mixing guide](docs/mixing.md) to verify the mixer. The
 [desktop guide](docs/desktop.md) covers the WPF controls and manual checks.
+See [playback devices](docs/playback-devices.md) for monitored endpoint
+selection, physical master controls, and recovery checks.
 See [activity meters](docs/activity-meters.md) for the sampling rate and
 performance checks.
+See [Settings](docs/settings.md) for per-user persistence, startup and tray
+behavior, diagnostics, and manual checks.
+See [tray controls and global shortcuts](docs/hotkeys-and-tray.md) to
+configure keyboard controls and ChatMix feedback.

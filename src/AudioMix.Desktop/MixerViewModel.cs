@@ -14,7 +14,8 @@ namespace AudioMix.Desktop;
 
 internal sealed partial class MixerViewModel(
     IAudioEngine engine, AudioMixer mixer, IClassificationPreferences preferences, ApplicationIcons icons,
-    IAudioMeterSource meterSource, int meterHz)
+    IAudioMeterSource meterSource, int meterHz, IPlaybackEndpointControl endpointControl,
+    SettingsSession? configuration = null)
     : ObservableObject
 {
     private readonly CancellationTokenSource lifetime = new();
@@ -38,14 +39,77 @@ internal sealed partial class MixerViewModel(
     private bool applying;
     private bool refreshRequested = true;
     private bool hasSnapshot;
+    private string requestedEndpoint = configuration?.Value is { FollowDefault: false } settings
+        ? settings.PreferredEndpointId ?? "" : "";
+    private string? requestedEndpointName;
+    private string? monitoredEndpoint;
+    private bool processing;
+    private MixSnapshot? lastSnapshot;
+
+    public sealed record EndpointOption(string Id, string Label)
+    {
+        public override string ToString() => Label;
+    }
 
     public IReadOnlyList<CategoryStrip> Categories { get; private set; } = [];
+    public IReadOnlyList<int> MeterRates { get; } = new[] { 5, 10, 20, 25, 30, meterHz }.Distinct().Order().ToArray();
 
     [ObservableProperty]
-    private string outputDevice = "Detecting output…";
+    private int meterRefreshRate = meterHz;
 
     [ObservableProperty]
-    private string outputDevices = "";
+    private int applicationCount;
+
+    [ObservableProperty]
+    private int sessionCount;
+
+    [ObservableProperty]
+    private int activeSessionCount;
+
+    [ObservableProperty]
+    private bool compact;
+
+    [ObservableProperty]
+    private string engineStatus = "Connecting";
+
+    partial void OnMeterRefreshRateChanged(int value)
+    {
+        if (value is >= 5 and <= 30)
+        {
+            meterTimer.Interval = TimeSpan.FromSeconds(1d / value);
+            configuration?.Change(settings => settings with { MeterRate = value });
+        }
+    }
+
+    [ObservableProperty]
+    private string outputDevice = "Detecting playback devices…";
+
+    [ObservableProperty]
+    private string windowsPlaybackDefault = "Unavailable";
+
+    [ObservableProperty]
+    private string windowsCommunicationsDefault = "Unavailable";
+
+    [ObservableProperty]
+    private IReadOnlyList<EndpointOption> endpointOptions = [new("", "Follow Windows playback default")];
+
+    [ObservableProperty]
+    private string? selectedEndpointKey = "";
+
+    [ObservableProperty]
+    private double masterVolume;
+
+    [ObservableProperty]
+    private bool masterMuted;
+
+    [ObservableProperty]
+    private bool canSetMasterVolume;
+
+    [ObservableProperty]
+    private bool canSetMasterMute;
+
+    [ObservableProperty]
+    private string? otherEndpointNotice;
 
     [ObservableProperty]
     private string? error;
@@ -70,8 +134,88 @@ internal sealed partial class MixerViewModel(
     [RelayCommand]
     private void ResetBalance() => Balance = 50;
 
+    public bool PerformAudioShortcut(HotkeyAction action, int balanceStep)
+    {
+        if (!Ready || lifetime.IsCancellationRequested)
+            return false;
+
+        switch (action)
+        {
+            case HotkeyAction.IncreaseGame:
+            case HotkeyAction.IncreaseChat:
+                var previous = GameBalancePercent;
+                Balance = HotkeyPreferences.NudgeBalance(previous, balanceStep, action == HotkeyAction.IncreaseGame);
+                return previous != GameBalancePercent;
+            case HotkeyAction.ResetChatMix:
+                var changed = Balance != 50;
+                ResetBalance();
+                return changed;
+            case HotkeyAction.ToggleGameMute:
+            case HotkeyAction.ToggleChatMute:
+                var category = action == HotkeyAction.ToggleGameMute ? ApplicationCategory.Game : ApplicationCategory.Chat;
+                var strip = Categories.First(item => item.Category == category);
+                strip.Muted = !strip.Muted;
+                return true;
+            case HotkeyAction.IncreaseMaster:
+            case HotkeyAction.DecreaseMaster:
+                if (!CanSetMasterVolume)
+                    return false;
+                MasterVolume = Math.Clamp(Math.Round(MasterVolume) +
+                    (action == HotkeyAction.IncreaseMaster ? 5 : -5), 0, 100);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    partial void OnSelectedEndpointKeyChanged(string? value)
+    {
+        if (applying || value is null || lifetime.IsCancellationRequested)
+            return;
+
+        requestedEndpoint = value;
+        configuration?.Change(settings => settings with
+        {
+            FollowDefault = value.Length == 0,
+            PreferredEndpointId = value.Length == 0 ? settings.PreferredEndpointId : value
+        });
+        requestedEndpointName = EndpointOptions.FirstOrDefault(option => option.Id == value)?.Label;
+        CanSetMasterVolume = CanSetMasterMute = false;
+        pending.Remove((this, nameof(MasterVolume)));
+        pending.Remove((this, nameof(MasterMuted)));
+        var selection = value.Length == 0 ? PlaybackSelection.FollowDefault : new PlaybackSelection(value);
+        Queue(this, nameof(SelectedEndpointKey), token => mixer.SelectPlaybackEndpointAsync(selection, token));
+    }
+
+    partial void OnMasterVolumeChanged(double value)
+    {
+        if (CanSetMasterVolume && monitoredEndpoint is { } id)
+            Queue(this, nameof(MasterVolume), async token =>
+            {
+                await endpointControl.SetEndpointVolumeAsync(id, new SessionVolume((float)(value / 100)));
+                return await mixer.RefreshAsync(token);
+            });
+    }
+
+    partial void OnMasterMutedChanged(bool value)
+    {
+        if (CanSetMasterMute && monitoredEndpoint is { } id)
+            Queue(this, nameof(MasterMuted), async token =>
+            {
+                await endpointControl.SetEndpointMuteAsync(id, value);
+                return await mixer.RefreshAsync(token);
+            });
+    }
+
+    public void RecoverAfterResume() => Queue(this, nameof(RecoverAfterResume), async token =>
+    {
+        await endpointControl.RecoverEndpointsAsync(token);
+        return await mixer.RefreshAsync(token);
+    });
+
     public void Start()
     {
+        ApplyAppearance();
         meterTimer.Tick += MeterTick;
         Categories = Enum.GetValues<ApplicationCategory>().Select(category => new CategoryStrip(this, category)).ToArray();
         OnPropertyChanged(nameof(Categories));
@@ -79,6 +223,24 @@ internal sealed partial class MixerViewModel(
         monitor = MonitorAsync(lifetime.Token);
         updates.Writer.TryWrite(true);
     }
+
+    public void ApplyAppearance()
+    {
+        Compact = configuration?.Value.Compact == true;
+        RefreshClassification();
+    }
+
+    public void RefreshClassification()
+    {
+        refreshRequested = true;
+        updates.Writer.TryWrite(true);
+    }
+
+    public void ResetMixer() =>
+        Queue(this, nameof(ResetMixer), token => mixer.ResetMixerAsync(token));
+
+    public IReadOnlyList<PlaybackDevice> ConnectedEndpoints =>
+        lastSnapshot?.Devices.Where(device => device.IsAvailable).ToArray() ?? [];
 
     public void SetMeterVisibility(bool visible)
     {
@@ -159,10 +321,12 @@ internal sealed partial class MixerViewModel(
         return await mixer.RefreshAsync(token);
     }
 
-    public async Task StopAsync()
+    public async Task StopAsync(MixerExitBehavior behavior = MixerExitBehavior.RemoveMixEffects)
     {
         SetMeterVisibility(false);
         meterTimer.Tick -= MeterTick;
+        for (var attempt = 0; attempt < 50 && (processing || pending.Count > 0) && worker?.IsCompleted == false; attempt++)
+            await Task.Delay(20);
         lifetime.Cancel();
         try
         {
@@ -178,7 +342,10 @@ internal sealed partial class MixerViewModel(
         }
 
         if (hasSnapshot)
-            await mixer.RestoreApplicationLevelsAsync();
+        {
+            var profile = await mixer.FinishAsync(behavior);
+            configuration?.UpdateMixer(profile);
+        }
     }
 
     private async Task MonitorAsync(CancellationToken token)
@@ -196,6 +363,7 @@ internal sealed partial class MixerViewModel(
         while (await updates.Reader.WaitToReadAsync(token))
         {
             updates.Reader.TryRead(out _);
+            processing = true;
             try
             {
                 if (pending.Count > 0)
@@ -219,9 +387,11 @@ internal sealed partial class MixerViewModel(
                     UnauthorizedAccessException or COMException or InvalidOperationException)
                 {
                     Ready = false;
+                    EngineStatus = "Audio unavailable";
                 }
                 Error = ex.Message;
             }
+            finally { processing = false; }
 
             if (pending.Count > 0 || refreshRequested)
                 updates.Writer.TryWrite(true);
@@ -234,19 +404,24 @@ internal sealed partial class MixerViewModel(
         try
         {
             hasSnapshot = true;
+            lastSnapshot = snapshot;
+            configuration?.UpdateMixer(snapshot.Mixer);
             meterTopology = snapshot.Sessions;
-            Ready = true;
-            Error = snapshot.Errors.LastOrDefault();
-            OutputDevice = snapshot.Devices.FirstOrDefault(device => device.IsDefault)?.Name ??
-                (snapshot.Devices.Count == 0 ? "No playback devices" : "No default playback device");
-            OutputDevices = string.Join(Environment.NewLine, snapshot.Devices.Select(device =>
-                device.IsDefault ? $"{device.Name} (default)" : device.Name));
+            var nextError = snapshot.Errors.LastOrDefault();
+            if (nextError is not null && nextError != Error)
+                configuration?.Log(nextError);
+            Error = nextError;
+            ApplyEndpoints(snapshot);
             if (!IsPending(this, nameof(Balance)))
                 Balance = snapshot.Balance.Value * 100d;
             ChatGainPercent = (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(ApplicationCategory.Chat, snapshot.Balance));
             GameGainPercent = (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(ApplicationCategory.Game, snapshot.Balance));
 
             var groups = snapshot.Sessions.GroupBy(session => session.ApplicationId).ToArray();
+            ApplicationCount = groups.Length;
+            SessionCount = snapshot.Sessions.Count;
+            ActiveSessionCount = snapshot.Sessions.Count(item => item.Session.State == SessionState.Active);
+            EngineStatus = Error is not null ? "Audio needs attention" : Ready ? "Engine ready" : "Waiting for endpoint";
             var active = groups.Select(group => group.Key).ToHashSet();
             foreach (var id in applications.Keys.Where(id => !active.Contains(id)).ToArray())
                 applications.Remove(id);
@@ -259,13 +434,15 @@ internal sealed partial class MixerViewModel(
                     strip = new ApplicationStrip(this, icons, member);
                     applications.Add(group.Key, strip);
                 }
-                strip.Update(member, group, group.Count());
+                strip.Update(member, group.ToArray());
+                strip.ShowTechnicalDetails = configuration?.Value.ShowTechnicalDetails == true;
             }
 
             foreach (var category in Categories)
             {
-                category.Update(snapshot.Categories.GetValueOrDefault(category.Category, MixControls.Default));
-                var rows = groups.Where(group => group.First().Category == category.Category)
+                category.Update(snapshot.Categories.GetValueOrDefault(category.Category, MixControls.Default), snapshot.Balance);
+                var rows = groups.Where(group => group.First().Category == category.Category &&
+                    (configuration?.Value.ShowInactive != false || group.Any(item => item.Session.State == SessionState.Active)))
                     .Select(group => applications[group.Key]).OrderBy(strip => strip.Name, StringComparer.OrdinalIgnoreCase)
                     .ToArray();
                 category.SetApplications(rows);
@@ -278,6 +455,52 @@ internal sealed partial class MixerViewModel(
         }
     }
 
+    private void ApplyEndpoints(MixSnapshot snapshot)
+    {
+        static string DeviceLabel(PlaybackDevice device) =>
+            device.IsAvailable ? device.Name : $"{device.Name} (unavailable)";
+
+        WindowsPlaybackDefault = snapshot.Devices.FirstOrDefault(device => device.IsDefault) is { } playback
+            ? DeviceLabel(playback) : "Unavailable";
+        WindowsCommunicationsDefault = snapshot.Devices.FirstOrDefault(device => device.IsDefaultCommunications) is { } communications
+            ? DeviceLabel(communications) : "Unavailable";
+
+        var options = new List<EndpointOption> { new("", $"Follow default · {WindowsPlaybackDefault}") };
+        options.AddRange(snapshot.Devices.OrderByDescending(device => device.IsAvailable)
+            .ThenBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(device => new EndpointOption(device.Id, DeviceLabel(device))));
+        if (requestedEndpoint.Length > 0 && !options.Any(option => option.Id == requestedEndpoint))
+            options.Add(new EndpointOption(requestedEndpoint, $"{requestedEndpointName ?? "Selected endpoint"} (disconnected)"));
+        if (!EndpointOptions.SequenceEqual(options))
+            EndpointOptions = options;
+        SelectedEndpointKey = requestedEndpoint;
+
+        var selected = snapshot.Devices.FirstOrDefault(device => device.Id == snapshot.MonitoredEndpointId);
+        var selectionPending = IsPending(this, nameof(SelectedEndpointKey));
+        if (monitoredEndpoint != snapshot.MonitoredEndpointId)
+        {
+            // Discard edits still queued for the device that just went away.
+            pending.Remove((this, nameof(MasterVolume)));
+            pending.Remove((this, nameof(MasterMuted)));
+        }
+        monitoredEndpoint = snapshot.MonitoredEndpointId;
+        Ready = selected is not null && !selectionPending;
+        OutputDevice = selected?.Name ?? (requestedEndpoint.Length == 0 ? "No default playback endpoint" :
+            options.First(option => option.Id == requestedEndpoint).Label);
+        CanSetMasterVolume = Ready && selected?.MasterVolume.HasValue == true;
+        CanSetMasterMute = Ready && selected?.MasterMuted.HasValue == true;
+        if (!IsPending(this, nameof(MasterVolume)))
+            MasterVolume = (selected?.MasterVolume ?? 0f) * 100d;
+        if (!IsPending(this, nameof(MasterMuted)))
+            MasterMuted = selected?.MasterMuted ?? false;
+        OtherEndpointNotice = snapshot.OtherEndpointSessionCount switch
+        {
+            0 => null,
+            1 => "1 session on another endpoint is outside this mixer.",
+            var count => $"{count} sessions on other endpoints are outside this mixer."
+        };
+    }
+
     private static MixLevel ToLevel(double percent) => new((float)(percent / 100));
 }
 
@@ -285,13 +508,13 @@ internal sealed partial class CategoryStrip(MixerViewModel owner, ApplicationCat
 {
     public ApplicationCategory Category { get; } = category;
     public string Name => Category.ToString();
-    public string Accent => Category switch
+    public string Glyph => Category switch
     {
-        ApplicationCategory.Game => "#5FE1BD",
-        ApplicationCategory.Chat => "#A998FF",
-        ApplicationCategory.Media => "#77BCFA",
-        ApplicationCategory.System => "#F2C583",
-        _ => "#AAB4C8"
+        ApplicationCategory.Game => "\uE7FC",
+        ApplicationCategory.Chat => "\uE8BD",
+        ApplicationCategory.Media => "\uE768",
+        ApplicationCategory.System => "\uE7F4",
+        _ => "\uE10C"
     };
 
     public ObservableCollection<ApplicationStrip> Applications { get; } = [];
@@ -303,18 +526,24 @@ internal sealed partial class CategoryStrip(MixerViewModel owner, ApplicationCat
     [ObservableProperty]
     private bool muted;
 
+    [ObservableProperty]
+    private string? attenuation;
+
     partial void OnVolumeChanged(double value) =>
         owner.Queue(this, nameof(Volume), token => owner.ChangeCategoryLevelAsync(Category, value, token));
 
     partial void OnMutedChanged(bool value) =>
         owner.Queue(this, nameof(Muted), token => owner.ChangeCategoryMuteAsync(Category, value, token));
 
-    public void Update(MixControls controls)
+    public void Update(MixControls controls, MixLevel balance)
     {
         if (!owner.IsPending(this, nameof(Volume)))
             Volume = controls.Volume.Value * 100d;
         if (!owner.IsPending(this, nameof(Muted)))
             Muted = controls.IsMuted;
+        var gain = MixingPolicy.GetChatMixMultiplier(Category, balance);
+        Attenuation = controls.IsMuted ? "Category muted" :
+            gain < 1f ? $"Effective {controls.Volume.Value * gain:P0}" : null;
     }
 
     public void SetApplications(IReadOnlyList<ApplicationStrip> expected)
@@ -338,19 +567,12 @@ internal sealed partial class CategoryStrip(MixerViewModel owner, ApplicationCat
 
 internal sealed partial class ApplicationStrip : ObservableObject
 {
-    public sealed record CategoryOption(ApplicationCategory? Category, string Label)
-    {
-        public override string ToString() => Label;
-    }
-
-    private static readonly IReadOnlyList<CategoryOption> Options =
-        [new(null, "Automatic"), .. Enum.GetValues<ApplicationCategory>().Select(value => new CategoryOption(value, value.ToString()))];
-
     private readonly MixerViewModel owner;
     private readonly ApplicationIcons icons;
     private readonly MixApplicationId id;
     private readonly string? executable;
     private readonly HashSet<string> attemptedIcons = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<MixedSession> currentSessions = [];
 
     public ApplicationStrip(MixerViewModel owner, ApplicationIcons icons, MixedSession first)
     {
@@ -362,14 +584,14 @@ internal sealed partial class ApplicationStrip : ObservableObject
             processName: executable, isSystemSounds: first.Session.IsSystemSounds);
         Name = metadata.DisplayName;
         Kind = metadata.Kind;
-        selectedCategory = OptionFor(first.Category);
+        category = first.Category;
     }
 
     public string Name { get; }
     public MeterViewModel Meter { get; } = new();
     public ApplicationIdentityKind Kind { get; }
     public bool CanReassign => executable is not null;
-    public IReadOnlyList<CategoryOption> AvailableCategories => Options;
+    public bool CanMove => executable is not null;
 
     [ObservableProperty]
     private ImageSource? icon;
@@ -387,7 +609,16 @@ internal sealed partial class ApplicationStrip : ObservableObject
     private string effectiveVolumeSummary = "";
 
     [ObservableProperty]
-    private CategoryOption? selectedCategory;
+    private ApplicationCategory category;
+
+    [ObservableProperty]
+    private bool detailsOpen;
+
+    [ObservableProperty]
+    private bool showTechnicalDetails;
+
+    [ObservableProperty]
+    private string? details;
 
     partial void OnVolumeChanged(double value) =>
         owner.Queue(this, nameof(Volume), token => owner.ChangeApplicationLevelAsync(id, value, token));
@@ -395,24 +626,50 @@ internal sealed partial class ApplicationStrip : ObservableObject
     partial void OnMutedChanged(bool value) =>
         owner.Queue(this, nameof(Muted), token => owner.ChangeApplicationMuteAsync(id, value, token));
 
-    partial void OnSelectedCategoryChanged(CategoryOption? value)
+    [RelayCommand(CanExecute = nameof(CanMove))]
+    private void MoveToCategory(ApplicationCategory? value) => Reassign(value);
+
+    [RelayCommand(CanExecute = nameof(CanMove))]
+    private void ResetClassification() => Reassign(null);
+
+    [RelayCommand]
+    private void ResetVolume() => Volume = 100;
+
+    [RelayCommand]
+    private void ToggleDetails()
     {
-        if (executable is not null && value is not null)
-            owner.Queue(this, nameof(SelectedCategory), token => owner.ReassignAsync(executable, value.Category, token));
+        DetailsOpen = !DetailsOpen;
+        if (DetailsOpen)
+            RefreshDetails();
     }
 
-    public void Update(MixedSession member, IEnumerable<MixedSession> sessions, int sessionCount)
+    partial void OnShowTechnicalDetailsChanged(bool value)
+    {
+        DetailsOpen = value;
+        if (value)
+            RefreshDetails();
+    }
+
+    private void Reassign(ApplicationCategory? value)
+    {
+        if (executable is not null)
+            owner.Queue(this, nameof(Category), token => owner.ReassignAsync(executable, value, token));
+    }
+
+    public void Update(MixedSession member, IReadOnlyList<MixedSession> sessions)
     {
         if (!owner.IsPending(this, nameof(Volume)))
             Volume = member.Application.Volume.Value * 100d;
         if (!owner.IsPending(this, nameof(Muted)))
             Muted = member.Application.IsMuted;
-        if (!owner.IsPending(this, nameof(SelectedCategory)))
-            SelectedCategory = OptionFor(member.Category);
-        SessionSummary = sessionCount == 1 ? "1 session" : $"{sessionCount} sessions";
+        Category = member.Category;
+        currentSessions = sessions;
+        SessionSummary = sessions.Count == 1 ? "1 session" : $"{sessions.Count} sessions";
         var low = (int)Math.Round(sessions.Min(item => item.Effective.Volume.Value) * 100);
         var high = (int)Math.Round(sessions.Max(item => item.Effective.Volume.Value) * 100);
         EffectiveVolumeSummary = low == high ? $"{low}%" : $"{low}–{high}%";
+        if (DetailsOpen)
+            RefreshDetails();
 
         if (Icon is null)
         {
@@ -425,8 +682,17 @@ internal sealed partial class ApplicationStrip : ObservableObject
         }
     }
 
-    private static CategoryOption OptionFor(ApplicationCategory category) =>
-        Options.First(option => option.Category == category);
+    private void RefreshDetails()
+    {
+        Details = string.Join(Environment.NewLine + Environment.NewLine, currentSessions.Select(item =>
+        {
+            var session = item.Session;
+            return $"{session.Identity?.ProcessName ?? session.ExecutableName ?? Name} · PID {session.ProcessId} · {session.State}\n" +
+                $"{session.Identity?.ExecutablePath ?? "Executable path unavailable"}\n" +
+                $"Effective level {item.Effective.Volume.Value:P0}{(item.Effective.IsMuted ? " · Muted" : "")}\n" +
+                $"Session {session.Key.InstanceId}";
+        }));
+    }
 
     private async Task LoadIconAsync(ApplicationMetadata identity)
     {

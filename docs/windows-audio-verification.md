@@ -9,8 +9,9 @@ dotnet test AudioMix.slnx --no-build
 dotnet run --project src/AudioMix.Diagnostics --no-build -- list
 ```
 
-Compare the endpoint list and the `[default multimedia]` marker with Windows
-Sound settings. Start audio in two applications and run `list` again. Confirm
+Compare the endpoint list and its `[default multimedia]`, `[default communications]`,
+and `[unavailable]` markers with Windows Sound settings. Available devices can
+also report master volume and mute. Start audio in two applications and run `list` again. Confirm
 that each session includes its endpoint, instance ID, PID, executable when
 available, activity, volume, and mute state. Compare the PID with Task
 Manager's Details tab and volume and mute with Windows Volume Mixer.

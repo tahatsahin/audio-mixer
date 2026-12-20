@@ -19,11 +19,21 @@ internal sealed class EndpointNotifications(Action changed, Action<string> disco
 
     public void OnDefaultDeviceChanged(DataFlow flow, Role role, string id)
     {
-        if (flow == DataFlow.Render && role == Role.Multimedia)
+        if (flow == DataFlow.Render && role is Role.Multimedia or Role.Communications)
             changed();
     }
 
     public void OnPropertyValueChanged(string id, PropertyKey key) => changed();
+}
+
+[ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+internal sealed class EndpointVolumeCallback(Action changed) : IEndpointVolumeCallback
+{
+    public int OnNotify(IntPtr notification)
+    {
+        changed();
+        return 0;
+    }
 }
 
 [ComVisible(true), ClassInterface(ClassInterfaceType.None)]

@@ -32,6 +32,7 @@ internal interface IDevice
         [MarshalAs(UnmanagedType.IUnknown)] out object service);
     void OpenPropertyStore(uint access, out IDevicePropertyStore properties);
     void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    void GetState(out DeviceState state);
 }
 
 [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
@@ -76,14 +77,28 @@ internal interface ISessionVolume
 [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IEndpointMasterVolume
 {
-    // Keep the native vtable prefix through the scalar getter.
-    void RegisterControlChangeNotify(IntPtr callback);
-    void UnregisterControlChangeNotify(IntPtr callback);
+    // Keep the native vtable prefix through the mute getter.
+    void RegisterControlChangeNotify(IEndpointVolumeCallback callback);
+    void UnregisterControlChangeNotify(IEndpointVolumeCallback callback);
     void GetChannelCount(out uint channels);
     void SetMasterVolumeLevel(float level, in Guid context);
     void SetMasterVolumeLevelScalar(float level, in Guid context);
     void GetMasterVolumeLevel(out float level);
     void GetMasterVolumeLevelScalar(out float level);
+    void SetChannelVolumeLevel(uint channel, float level, in Guid context);
+    void SetChannelVolumeLevelScalar(uint channel, float level, in Guid context);
+    void GetChannelVolumeLevel(uint channel, out float level);
+    void GetChannelVolumeLevelScalar(uint channel, out float level);
+    void SetMute([MarshalAs(UnmanagedType.Bool)] bool muted, in Guid context);
+    void GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
+}
+
+[ComVisible(true), Guid("657804FA-D6AD-4496-8A60-352752AF4F89")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IEndpointVolumeCallback
+{
+    [PreserveSig]
+    int OnNotify(IntPtr notification);
 }
 
 [ComVisible(true), Guid("641DD20B-4D41-49CC-ABA3-174B9477BB08")]

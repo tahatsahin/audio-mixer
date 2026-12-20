@@ -45,6 +45,6 @@ Start playback in Chrome and Discord. Verify friendly names and executable
 names in diagnostics and the corresponding real icons in the desktop. Multiple
 sessions of the same installed application should share a row. Check System
 Sounds, a packaged player, and a process that exits during playback. To test
-**Automatic**, use an application with a disposable test override, then confirm
+**Reset to automatic classification**, use an application with a disposable test override, then confirm
 the original classification returns when the override is removed. Preserve
 any classification overrides you already use.

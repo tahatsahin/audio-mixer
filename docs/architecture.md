@@ -32,6 +32,10 @@ resolves executable and package metadata at session registration. Icon lookup
 runs off the dispatcher and uses the captured Shell sources with a bounded
 cache and distinct in-app fallbacks.
 WPF uses device-independent layout and a PerMonitorV2 application manifest.
+Reusable mixer, fader, meter, and compact button templates live in the desktop
+theme. The view handles native drag gestures and popup focus. Moving, resetting
+or changing an application still goes through view-model commands and the
+existing classification and mixer services.
 
 The desktop samples activity through the separate `IAudioMeterSource` port.
 The Windows adapter reads NAudio session peak meters on its existing MTA worker.
@@ -75,17 +79,38 @@ ticks do not rebuild mixer snapshots or write volume. See [activity meters](acti
   External volume edits become a new base before applying category and balance
   gains. External mute edits change application mute independently.
 - A named host lease limits desktop and diagnostics mixing to one writer per
-  Windows session. Endpoint master volume is read-only snapshot metadata
-  and does not participate in the session formula.
+  Windows session. The desktop monitors one endpoint, either the Windows
+  multimedia playback default or a manually selected endpoint ID. Leaving
+  an available endpoint restores its sessions to application base volume
+  and mute. Device selection changes AudioMix scope independently of
+  Windows defaults and routing.
+- The Windows adapter reads and changes endpoint volume and mute through
+  `IAudioEndpointVolume`. Its callback invalidates the device snapshot.
+  Master changes do not participate in the session formula or in interpreting
+  external session edits. Multimedia and communications defaults are tracked
+  separately. A Windows resume notification triggers a bounded rebind of the
+  enumerator, session managers, and master subscriptions on the MTA worker.
 - Application mixer state groups by packaged app ID or executable path when
   available, with executable filename as a fallback. Unidentified
   sessions have independent controls, and Windows system sounds have a shared
   identity. The mixer initializes base volume from the first observed session
   and preserves mute if any of the application's initial sessions are muted.
-  Later sessions inherit the established values. Mixing state is in memory.
+  Later sessions inherit the established values. The desktop restores saved
+  base values when it starts.
   See the [mixing guide](mixing.md) for lifecycle and verification details.
 - Classification preferences are per-user JSON behind an Application port.
   The portable file adapter uses an exclusive writer lock and same-directory
   replacement so readers see complete preference snapshots. Audio session
   metadata is supplied by the existing audio port. The classifier has no
   dependency on Windows, audio drivers, or the file system.
+- Desktop preferences and mixer base state use versioned per-user JSON beside
+  classification overrides. Both stores share the atomic replacement helper.
+  The desktop coalesces profile changes with a single debounce timer. Only
+  stable application keys enter the saved mixer profile. Exit cleanup checks
+  session values against writes from the current host before restoring.
+  See [settings](settings.md) for restart and error recovery behavior.
+- The tray and global shortcuts dispatch through the desktop view model using
+  the same mixer and endpoint commands as the visible controls. An independent
+  Windows message-only window owns documented hotkey registrations and releases
+  them when the shortcuts change or the desktop exits. Hidden windows pause
+  meter sampling while the existing session monitor keeps working.

@@ -18,8 +18,8 @@ session level shown on the application card also includes application base
 volume and category volume. A card with differing session levels shows a range.
 
 The Windows output device's master volume is independent of these values.
-AudioMix reads it when taking a device snapshot and shows it in diagnostics
-when available. The mixer neither writes it nor multiplies it into a session
+AudioMix reads it in device snapshots, and the desktop master fader can
+change it for the monitored device. It is never multiplied into a session
 level. Windows endpoint scalars use an audio-tapered curve.
 [Microsoft endpoint volume documentation](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nf-endpointvolume-iaudioendpointvolume-getmastervolumelevelscalar)
 
@@ -39,11 +39,12 @@ sessions continue to receive updates.
 
 An application that restarts with the same identity inherits its remembered
 base and mute, even on a different device, while AudioMix is running. Mix
-settings last for the current AudioMix run. When the desktop or diagnostics mixer exits normally
-it removes category and balance effects, restoring the current application base
-volume and mute on live sessions. Explicit application changes and external
-changes are reflected in those restored levels. Force-closing the host can
-leave the last effective levels in Windows.
+settings are saved by the desktop and last for the current run in diagnostics.
+The desktop's exit mode can remove mixing effects, restore original session
+levels while preserving external edits, or leave output in place. The
+diagnostics mixer removes category and balance effects when it exits normally.
+Force-closing either host can leave effective levels in Windows.
+[Settings and exit behavior](settings.md)
 
 ## Manual verification
 

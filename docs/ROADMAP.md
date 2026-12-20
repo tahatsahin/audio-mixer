@@ -20,6 +20,10 @@ application ports to extend behavior in small, testable changes.
   application cards and category columns.
 - Separate ChatMix balance, gain and effective-volume readouts, a keyboard
   accessible center reset, and one live mixer host per Windows session.
+- Monitored playback endpoint selection, separate Windows playback and
+  communications defaults, physical master volume and mute, and resume rebind.
+- Tray mixer controls and configurable Windows global shortcuts with conflict
+  reporting and optional ChatMix feedback.
 
 ## 1. Stabilize the existing mixer
 
@@ -44,15 +48,6 @@ application ports to extend behavior in small, testable changes.
 
 ## 3. Add missing audio controls as separate changes
 
-- **Master volume.** Choose and label the scope first. An AudioMix-wide gain
-  and a Windows output endpoint level affect different things. If the goal is
-  endpoint volume, add a separate endpoint-volume port with per-device readback
-  and notifications; keep session volume and application base independent.
-- **Output selection.** Decide whether selection scopes AudioMix to an endpoint
-  or changes routing. A mixer-scope selector can use the existing endpoint
-  inventory. Treat system-default changes and per-app routing as separate work
-  and verify documented platform support before adding them.
-- **Mix persistence.** Define which base/category settings and devices to retain
-  and how unavailable devices recover. Keep live session IDs and attenuated
-  output out of saved base settings, and migrate or extend preferences without
-  overwriting classification overrides.
+- **Output routing.** Treat system-default changes and per-app routing as
+  separate work from the monitored-endpoint selector. Verify documented
+  platform support before adding them.

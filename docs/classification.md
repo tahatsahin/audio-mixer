@@ -23,8 +23,8 @@ cannot be read. The mixer reports the read error and uses the last valid rules
 it loaded, or the built-in rules if no previous load succeeded. Chrome defaults
 to Media and follows any existing override. If another AudioMix process is
 saving preferences, retry the override command once that save completes.
-Choose **Automatic** in the application row's category selector to remove the
-override, or use `override remove <executable>` in diagnostics. Reset only
+Choose **Reset to automatic classification** in the application actions menu
+to remove the override, or use `override remove <executable>` in diagnostics. Reset only
 removes the targeted normalized key. Other overrides remain in place.
 
 The application composition root can supply additional

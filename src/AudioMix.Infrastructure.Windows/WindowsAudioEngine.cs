@@ -8,7 +8,8 @@ using static System.Runtime.InteropServices.Marshal;
 
 namespace AudioMix.Infrastructure.Windows;
 
-public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsyncDisposable
+public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlaybackEndpointControl,
+    IConditionalSessionControl, IAsyncDisposable
 {
     private const int NotFound = unchecked((int)0x80070490);
     private const uint AllComContexts = 23;
@@ -26,6 +27,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
     private readonly List<string> errors = [];
     private IDeviceEnumerator? devices;
     private string? defaultDevice;
+    private string? defaultCommunicationsDevice;
     private int topologyQueued;
     private long externalRevision;
 
@@ -124,6 +126,72 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
     public Task SetMuteAsync(SessionKey key, bool muted) =>
         WriteAsync(key, control => control.SetMute(muted, writeContext));
 
+    public Task SetVolumeIfCurrentAsync(SessionKey key, SessionVolume expected, SessionVolume replacement) =>
+        WriteAsync(key, control =>
+        {
+            control.GetMasterVolume(out var actual);
+            if (Math.Abs(actual - expected.Value) <= 0.000001f)
+                control.SetMasterVolume(replacement.Value, writeContext);
+        });
+
+    public Task SetMuteIfCurrentAsync(SessionKey key, bool expected, bool replacement) =>
+        WriteAsync(key, control =>
+        {
+            control.GetMute(out var muted);
+            if (muted == expected)
+                control.SetMute(replacement, writeContext);
+        });
+
+    public Task SetEndpointVolumeAsync(string endpointId, SessionVolume volume) =>
+        WriteEndpointAsync(endpointId, control => control.SetMasterVolumeLevelScalar(volume.Value, writeContext));
+
+    public Task SetEndpointMuteAsync(string endpointId, bool muted) =>
+        WriteEndpointAsync(endpointId, control => control.SetMute(muted, writeContext));
+
+    private Task WriteEndpointAsync(string endpointId, Action<IEndpointMasterVolume> write) => InvokeAsync(() =>
+    {
+        EnsureStarted();
+        if (!endpoints.TryGetValue(endpointId, out var endpoint) || !endpoint.IsAvailable ||
+            endpoint.MasterVolume is not { } control)
+            throw new InvalidOperationException("The selected playback endpoint has no available master control.");
+
+        try { write(control); }
+        catch (COMException ex) when (IsDisconnected(ex))
+        {
+            QueueTopologyChange();
+            throw new InvalidOperationException("The selected playback endpoint disconnected.", ex);
+        }
+        SignalChange();
+        return true;
+    });
+
+    public async Task RecoverEndpointsAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (await InvokeAsync(() =>
+                    {
+                        ResetDevices();
+                        var recovered = EnsureStarted();
+                        SignalChange();
+                        return recovered;
+                    }).ConfigureAwait(false))
+                    return;
+            }
+            catch (COMException) when (attempt < 2)
+            {
+                // Audio services may still be starting after wake.
+            }
+            if (attempt < 2)
+                await Task.Delay(TimeSpan.FromMilliseconds(500 * (attempt + 1)), cancellationToken)
+                    .ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("Playback endpoint enumeration did not recover after resume.");
+    }
+
     private Task WriteAsync(SessionKey key, Action<ISessionVolume> write) => InvokeAsync(() =>
     {
         EnsureStarted();
@@ -184,15 +252,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
         {
             try
             {
-                if (devices is not null)
-                {
-                    try { devices.UnregisterEndpointNotificationCallback(notifications); }
-                    catch (COMException ex) { RecordError("Unregister endpoint notifications", ex); }
-                    finally { ReleaseComObject(devices); }
-                }
-                foreach (var endpoint in endpoints.Values)
-                    CloseEndpoint(endpoint);
-                endpoints.Clear();
+                ResetDevices();
             }
             finally
             {
@@ -202,10 +262,25 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
         }
     }
 
-    private void EnsureStarted()
+    private void ResetDevices()
     {
         if (devices is not null)
-            return;
+        {
+            try { devices.UnregisterEndpointNotificationCallback(notifications); }
+            catch (COMException ex) { RecordError("Unregister endpoint notifications", ex); }
+            finally { ReleaseComObject(devices); }
+            devices = null;
+        }
+        foreach (var endpoint in endpoints.Values)
+            CloseEndpoint(endpoint);
+        endpoints.Clear();
+        defaultDevice = defaultCommunicationsDevice = null;
+    }
+
+    private bool EnsureStarted()
+    {
+        if (devices is not null)
+            return true;
 
         var enumerator = (IDeviceEnumerator)Activator.CreateInstance(
             Type.GetTypeFromCLSID(DeviceEnumeratorClass, throwOnError: true)!)!;
@@ -220,7 +295,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
             throw;
         }
 
-        RefreshEndpoints();
+        return RefreshEndpoints();
     }
 
     private void QueueTopologyChange()
@@ -239,35 +314,47 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
     {
         work.Writer.TryWrite(() =>
         {
-            if (endpoints.Remove(id, out var endpoint))
+            if (endpoints.TryGetValue(id, out var endpoint))
+            {
+                endpoint.IsAvailable = false;
                 CloseEndpoint(endpoint);
+            }
             RefreshEndpoints();
             SignalChange();
         });
     }
 
-    private void RefreshEndpoints()
+    private string? GetDefaultId(Role role)
     {
         try
         {
-            devices!.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia, out var currentDefault);
-            try { currentDefault.GetId(out defaultDevice); }
+            devices!.GetDefaultAudioEndpoint(DataFlow.Render, role, out var currentDefault);
+            try { currentDefault.GetId(out var id); return id; }
             finally { ReleaseComObject(currentDefault); }
         }
         catch (COMException ex) when (ex.HResult == NotFound)
         {
-            defaultDevice = null;
+            return null;
         }
         catch (COMException ex)
         {
-            defaultDevice = null;
-            RecordError("Query default playback device", ex);
+            RecordError($"Query default {role} playback device", ex);
+            return null;
         }
 
-        var active = new HashSet<string>(StringComparer.Ordinal);
+    }
+
+    private bool RefreshEndpoints()
+    {
+        if (devices is null)
+            return false;
+
+        defaultDevice = GetDefaultId(Role.Multimedia);
+        defaultCommunicationsDevice = GetDefaultId(Role.Communications);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         try
         {
-            devices!.EnumAudioEndpoints(DataFlow.Render, DeviceState.Active, out var collection);
+            devices!.EnumAudioEndpoints(DataFlow.Render, DeviceState.All, out var collection);
             try
             {
                 collection.GetCount(out var count);
@@ -278,7 +365,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
                     {
                         collection.Item(index, out device);
                         device.GetId(out var id);
-                        active.Add(id);
+                        seen.Add(id);
                         if (!endpoints.TryGetValue(id, out var endpoint))
                         {
                             endpoint = new Endpoint(id);
@@ -286,13 +373,18 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
                         }
                         try { endpoint.Name = ReadFriendlyName(device); }
                         catch (COMException ex) { RecordError("Read playback device name", ex); }
+                        device.GetState(out var state);
+                        endpoint.IsAvailable = state == DeviceState.Active;
+                        if (!endpoint.IsAvailable)
+                        {
+                            CloseEndpoint(endpoint);
+                            continue;
+                        }
                         if (endpoint.MasterVolume is null)
                         {
                             try
                             {
-                                device.Activate(typeof(IEndpointMasterVolume).GUID, AllComContexts,
-                                    IntPtr.Zero, out var service);
-                                endpoint.MasterVolume = (IEndpointMasterVolume)service;
+                                OpenMasterVolume(endpoint, device);
                             }
                             catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
                             {
@@ -318,14 +410,15 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
         catch (COMException ex)
         {
             RecordError("Enumerate playback devices", ex);
-            return;
+            return false;
         }
 
-        foreach (var id in endpoints.Keys.Where(id => !active.Contains(id)).ToArray())
+        foreach (var id in endpoints.Keys.Where(id => !seen.Contains(id)).ToArray())
         {
             CloseEndpoint(endpoints[id]);
             endpoints.Remove(id);
         }
+        return true;
     }
 
     private static string ReadFriendlyName(IDevice device)
@@ -346,12 +439,15 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
     private PlaybackDevice ReadPlaybackDevice(Endpoint endpoint)
     {
         float? master = null;
+        bool? muted = null;
         if (endpoint.MasterVolume is { } volume)
         {
             try
             {
                 volume.GetMasterVolumeLevelScalar(out var value);
                 master = value is >= 0f and <= 1f ? value : null;
+                volume.GetMute(out var isMuted);
+                muted = isMuted;
             }
             catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
             {
@@ -359,7 +455,28 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
             }
         }
 
-        return new PlaybackDevice(endpoint.Id, endpoint.Name, endpoint.Id == defaultDevice) { MasterVolume = master };
+        return new PlaybackDevice(endpoint.Id, endpoint.Name, endpoint.Id == defaultDevice)
+        {
+            IsAvailable = endpoint.IsAvailable,
+            IsDefaultCommunications = endpoint.Id == defaultCommunicationsDevice,
+            MasterVolume = master,
+            MasterMuted = muted
+        };
+    }
+
+    private void OpenMasterVolume(Endpoint endpoint, IDevice device)
+    {
+        device.Activate(typeof(IEndpointMasterVolume).GUID, AllComContexts, IntPtr.Zero, out var service);
+        var master = (IEndpointMasterVolume)service;
+        var callback = new EndpointVolumeCallback(SignalChange);
+        try { master.RegisterControlChangeNotify(callback); }
+        catch
+        {
+            ReleaseComObject(master);
+            throw;
+        }
+        endpoint.MasterVolume = master;
+        endpoint.MasterCallback = callback;
     }
 
     [DllImport("ole32.dll", ExactSpelling = true)]
@@ -406,7 +523,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
         catch
         {
             if (endpoint.Manager is not null)
-                CloseEndpoint(endpoint);
+                CloseSessions(endpoint);
             else
                 ReleaseComObject(manager);
             throw;
@@ -478,8 +595,16 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
         if (endpoint.MasterVolume is { } master)
         {
             endpoint.MasterVolume = null;
-            ReleaseComObject(master);
+            try { master.UnregisterControlChangeNotify(endpoint.MasterCallback!); }
+            catch (COMException ex) { RecordError("Unregister endpoint master notifications", ex); }
+            finally { ReleaseComObject(master); }
+            endpoint.MasterCallback = null;
         }
+        CloseSessions(endpoint);
+    }
+
+    private void CloseSessions(Endpoint endpoint)
+    {
         var manager = endpoint.Manager;
         endpoint.Manager = null;
         if (manager is not null)
@@ -526,8 +651,10 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IAsync
     {
         public string Id { get; } = id;
         public string Name { get; set; } = "Unknown";
+        public bool IsAvailable { get; set; }
         public ISessionManager? Manager { get; set; }
         public IEndpointMasterVolume? MasterVolume { get; set; }
+        public EndpointVolumeCallback? MasterCallback { get; set; }
         public SessionCreatedCallback? Callback { get; set; }
         public Dictionary<string, Session> Sessions { get; } = new(StringComparer.Ordinal);
     }
