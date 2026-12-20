@@ -10,9 +10,8 @@
 3. **Audio mixing engine.** Apply per-app and category volume and mute, with
    linear Game/Chat balance. Reconcile external Windows changes and test
    the mixing policy and coordinator.
-4. **Desktop UI.** Add the WPF entry point, dependency injection, and MVVM
-   controls for sessions, classifications, volume, mute, and balance.
-   Persist mixer settings for subsequent runs.
+4. **Desktop UI.** Add the WPF entry point, MVVM mixer controls, persistent
+   category reassignments, live device and session display, and DPI-aware layout.
 5. **MVP verification.** Add diagnostic logging for lifecycle and error
    handling. Verify behavior on multiple standard playback devices and
-   measure idle resource use.
+   measure idle resource use. Persist mixer levels in a later phase.

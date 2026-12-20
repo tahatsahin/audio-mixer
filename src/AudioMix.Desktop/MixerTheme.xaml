@@ -1,0 +1,183 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Canvas" Color="#0E121A" />
+    <SolidColorBrush x:Key="Surface" Color="#171D29" />
+    <SolidColorBrush x:Key="Inset" Color="#111722" />
+    <SolidColorBrush x:Key="Line" Color="#2B3547" />
+    <SolidColorBrush x:Key="Text" Color="#EFF3FA" />
+    <SolidColorBrush x:Key="MutedText" Color="#AAB6CA" />
+    <SolidColorBrush x:Key="Mint" Color="#5FE1BD" />
+    <SolidColorBrush x:Key="Lavender" Color="#A998FF" />
+    <SolidColorBrush x:Key="Warning" Color="#FFB2A7" />
+
+    <Style TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style x:Key="MixerMute" TargetType="ToggleButton">
+        <Setter Property="Content" Value="Mute" />
+        <Setter Property="Foreground" Value="{StaticResource MutedText}" />
+        <Setter Property="Background" Value="{StaticResource Inset}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter Property="MinHeight" Value="27" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="5"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource MutedText}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Mint}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Content" Value="Muted" />
+                <Setter Property="Foreground" Value="{StaticResource Warning}" />
+                <Setter Property="Background" Value="#38262D" />
+                <Setter Property="BorderBrush" Value="#795056" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <ControlTemplate x:Key="TrackSegment" TargetType="RepeatButton">
+        <Border Background="{TemplateBinding Background}" CornerRadius="2" />
+    </ControlTemplate>
+
+    <Style TargetType="Slider">
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="100" />
+        <Setter Property="SmallChange" Value="1" />
+        <Setter Property="LargeChange" Value="5" />
+        <Setter Property="TickFrequency" Value="1" />
+        <Setter Property="IsSnapToTickEnabled" Value="True" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="Foreground" Value="{StaticResource Mint}" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderArea" Background="Transparent">
+                        <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}"
+                               IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                               Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton x:Name="Filled" Height="4" VerticalAlignment="Center"
+                                              Template="{StaticResource TrackSegment}"
+                                              Background="{TemplateBinding Foreground}"
+                                              Command="{x:Static Slider.DecreaseLarge}" Focusable="False" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton x:Name="Empty" Height="4" VerticalAlignment="Center"
+                                              Template="{StaticResource TrackSegment}"
+                                              Background="{StaticResource Line}"
+                                              Command="{x:Static Slider.IncreaseLarge}" Focusable="False" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="Knob" Width="15" Height="15" Background="{TemplateBinding Foreground}">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="8"
+                                                    BorderBrush="#E1E9F6" BorderThickness="1" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Vertical">
+                            <Setter TargetName="Filled" Property="Height" Value="Auto" />
+                            <Setter TargetName="Filled" Property="Width" Value="5" />
+                            <Setter TargetName="Filled" Property="VerticalAlignment" Value="Stretch" />
+                            <Setter TargetName="Filled" Property="HorizontalAlignment" Value="Center" />
+                            <Setter TargetName="Empty" Property="Height" Value="Auto" />
+                            <Setter TargetName="Empty" Property="Width" Value="5" />
+                            <Setter TargetName="Empty" Property="VerticalAlignment" Value="Stretch" />
+                            <Setter TargetName="Empty" Property="HorizontalAlignment" Value="Center" />
+                            <Setter TargetName="Knob" Property="Width" Value="24" />
+                            <Setter TargetName="Knob" Property="Height" Value="13" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="SliderArea" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource MutedText}" />
+        <Setter Property="Background" Value="{StaticResource Surface}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      ClickMode="Press" Focusable="False">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="{StaticResource Inset}" BorderBrush="{StaticResource Line}"
+                                            BorderThickness="1" CornerRadius="5" />
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Margin="8,0,23,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                          Content="{TemplateBinding SelectionBoxItem}" />
+                        <TextBlock Text="⌄" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,2"
+                                   Foreground="{StaticResource MutedText}" IsHitTestVisible="False" />
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
+                               AllowsTransparency="True" Focusable="False">
+                            <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                                    BorderThickness="1" CornerRadius="5" Padding="3"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ItemsPresenter />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Item" Padding="{TemplateBinding Padding}" CornerRadius="3" Background="Transparent">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Item" Property="Background" Value="#34415A" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Mint}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

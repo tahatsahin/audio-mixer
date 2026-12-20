@@ -24,7 +24,13 @@ public readonly record struct MixApplicationId
 public sealed record MixedSession(PlaybackSession Session, MixApplicationId ApplicationId,
     ApplicationCategory Category, MixControls Application, MixControls CategoryControls, MixControls Effective);
 
-public sealed record MixSnapshot(MixLevel Balance, IReadOnlyList<MixedSession> Sessions);
+public sealed record MixSnapshot(MixLevel Balance, IReadOnlyList<MixedSession> Sessions)
+{
+    public IReadOnlyList<PlaybackDevice> Devices { get; init; } = [];
+    public IReadOnlyDictionary<ApplicationCategory, MixControls> Categories { get; init; } =
+        new Dictionary<ApplicationCategory, MixControls>();
+    public IReadOnlyList<string> Errors { get; init; } = [];
+}
 
 public sealed class AudioMixer(IAudioEngine engine, SessionClassification classification) : IDisposable
 {
@@ -121,7 +127,12 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
                 }
             }
 
-            return new MixSnapshot(balance, mixed);
+            return new MixSnapshot(balance, mixed)
+            {
+                Devices = snapshot.Devices,
+                Categories = new Dictionary<ApplicationCategory, MixControls>(categories),
+                Errors = snapshot.Errors
+            };
         }
         finally
         {

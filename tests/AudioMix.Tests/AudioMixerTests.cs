@@ -8,6 +8,24 @@ namespace AudioMix.Tests;
 public sealed class AudioMixerTests
 {
     [Fact]
+    public async Task SnapshotKeepsDeviceAndCategoryStateWithoutActiveSessions()
+    {
+        var engine = new FakeEngine
+        {
+            Devices = [new PlaybackDevice("speakers", "Speakers", true)]
+        };
+        using var mixer = CreateMixer(engine);
+
+        var mixed = await mixer.SetCategoryAsync(ApplicationCategory.Game, new MixLevel(0.35f), true);
+
+        Assert.Empty(mixed.Sessions);
+        Assert.True(Assert.Single(mixed.Devices).IsDefault);
+        Assert.Equal(new MixControls(new MixLevel(0.35f), true), mixed.Categories[ApplicationCategory.Game]);
+        await mixer.SetCategoryAsync(ApplicationCategory.Game, muted: false);
+        Assert.True(mixed.Categories[ApplicationCategory.Game].IsMuted);
+    }
+
+    [Fact]
     public async Task RepeatedRefreshAndSettingCommandsNeverCompoundAttenuation()
     {
         var session = CreateSession("cs2.exe", "game", 0.8f);
@@ -212,6 +230,7 @@ public sealed class AudioMixerTests
         private long revision;
 
         public Dictionary<SessionKey, PlaybackSession> Sessions { get; } = sessions.ToDictionary(s => s.Key);
+        public IReadOnlyList<PlaybackDevice> Devices { get; init; } = [];
         public Channel<float> WrittenVolumes { get; } = Channel.CreateUnbounded<float>();
         public ChannelReader<bool> Changes => changes.Reader;
         public int VolumeWrites { get; private set; }
@@ -221,7 +240,7 @@ public sealed class AudioMixerTests
         public Task<AudioSnapshot> GetSnapshotAsync()
         {
             lock (sync)
-                return Task.FromResult(new AudioSnapshot([], Sessions.Values.ToArray(), []));
+                return Task.FromResult(new AudioSnapshot(Devices, Sessions.Values.ToArray(), []));
         }
 
         public Task SetVolumeAsync(SessionKey key, SessionVolume volume)

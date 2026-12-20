@@ -20,8 +20,16 @@ the Application audio port. Windows integration tests can use a separate
 Windows-targeted test project.
 
 The solution uses the .NET 10 default .slnx format. Shared build settings
-enable nullable reference types and implicit usings. The WPF project builds
-as a library until it gets an application entry point.
+enable nullable reference types and implicit usings. The desktop entry point
+composes the Windows adapter, mixer, and preferences and injects them into the
+MVVM presentation layer.
+
+The desktop consumes the audio engine's change channel and reconciles through
+the mixer. It coalesces pending slider edits by control and uses published
+snapshots to refresh controls without sending another edit. Application rows
+group session IDs by the mixer's application identity. Icon lookup runs off
+the dispatcher and uses Windows Shell file icons with an in-app fallback.
+WPF uses device-independent layout and a PerMonitorV2 application manifest.
 
 ## Audio and settings assumptions
 

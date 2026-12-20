@@ -1,0 +1,193 @@
+﻿<Window x:Class="AudioMix.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AudioMix" Width="1080" Height="700" MinWidth="660" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Canvas}" Foreground="{StaticResource Text}"
+        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <DataTemplate x:Key="ApplicationRow">
+            <Border Background="{StaticResource Inset}" BorderBrush="{StaticResource Line}"
+                    BorderThickness="1" CornerRadius="7" Padding="8" Margin="0,0,0,7">
+                <StackPanel>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="28" Height="28" Background="#263146" CornerRadius="5" Margin="0,0,7,0">
+                            <Grid>
+                                <Path Data="M 1,1 H 15 V 13 H 1 Z M 1,5 H 15 M 3,3 H 4"
+                                      Stroke="{StaticResource MutedText}" StrokeThickness="1.3"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <Image Source="{Binding Icon}" Width="20" Height="20" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SessionSummary}" FontSize="10" Foreground="{StaticResource MutedText}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="32" />
+                        </Grid.ColumnDefinitions>
+                        <Slider Value="{Binding Volume}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} volume'}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Volume, StringFormat={}{0:0}%}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="10"
+                                   Foreground="{StaticResource MutedText}" />
+                    </Grid>
+                    <DockPanel Margin="0,4,0,0">
+                        <ToggleButton DockPanel.Dock="Right" Margin="5,0,0,0"
+                                      Style="{StaticResource MixerMute}" IsChecked="{Binding Muted}"
+                                      AutomationProperties.Name="{Binding Name, StringFormat='{}Mute {0}'}" />
+                        <ComboBox ItemsSource="{Binding AvailableCategories}" SelectedItem="{Binding Category}"
+                                  IsEnabled="{Binding CanReassign}" ToolTip="Reassign category"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} category'}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="22,16,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="#1E3C38" Width="36" Height="36" CornerRadius="8" Margin="0,0,10,0">
+                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="17"
+                               Foreground="{StaticResource Mint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="AudioMix" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+            <Border Grid.Column="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    CornerRadius="7" Padding="11,6" HorizontalAlignment="Right" ToolTip="{Binding OutputDevices}">
+                <StackPanel>
+                    <TextBlock Text="Default output" FontSize="10" Foreground="{StaticResource MutedText}" />
+                    <TextBlock Text="{Binding OutputDevice}" FontWeight="SemiBold" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                BorderThickness="1" CornerRadius="9" Padding="15,8,15,7" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="56" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.ColumnSpan="3" Text="Game / Chat balance" HorizontalAlignment="Center"
+                           FontSize="12" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Text="Chat" Foreground="{StaticResource Lavender}" VerticalAlignment="Center" />
+                <Slider Grid.Row="1" Grid.Column="1" Value="{Binding Balance}" IsEnabled="{Binding Ready}"
+                        Foreground="{StaticResource Lavender}" ToolTip="Left favors Chat. Right favors Game."
+                        AutomationProperties.Name="Game / Chat balance" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Game" Foreground="{StaticResource Mint}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Categories}" IsEnabled="{Binding Ready}" MinWidth="770">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                CornerRadius="9" Margin="3,0" Padding="9">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <DockPanel Margin="0,0,0,7">
+                                    <Ellipse Width="6" Height="6" Fill="{Binding Accent}" Margin="1,0,7,0" />
+                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
+                                </DockPanel>
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1">
+                                    <Slider Orientation="Vertical" Height="104" Width="33" Value="{Binding Volume}"
+                                            Foreground="{Binding Accent}"
+                                            AutomationProperties.Name="{Binding Name, StringFormat='{}{0} category volume'}" />
+                                    <StackPanel Width="31" Margin="4,4,0,4" VerticalAlignment="Stretch">
+                                        <Grid Height="95">
+                                            <TextBlock Text="100" FontSize="9" Foreground="{StaticResource MutedText}" />
+                                            <TextBlock Text="{Binding Volume, StringFormat={}{0:0}%}"
+                                                       VerticalAlignment="Center" Foreground="{Binding Accent}" FontWeight="SemiBold" />
+                                            <TextBlock Text="0" FontSize="9" VerticalAlignment="Bottom"
+                                                       Foreground="{StaticResource MutedText}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                                <ToggleButton Grid.Row="2" Style="{StaticResource MixerMute}" IsChecked="{Binding Muted}"
+                                              Margin="0,5,0,8"
+                                              AutomationProperties.Name="{Binding Name, StringFormat='{}Mute {0} category'}" />
+                                <Border Grid.Row="3" Height="1" Background="{StaticResource Line}" Margin="0,0,0,7" />
+                                <Grid Grid.Row="4">
+                                    <TextBlock Text="No sessions" Margin="1,3,0,0" FontSize="11"
+                                               Foreground="{StaticResource MutedText}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Applications.Count}" Value="0">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding Applications}" ItemTemplate="{StaticResource ApplicationRow}" />
+                                    </ScrollViewer>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="3" Text="{Binding Error}" ToolTip="{Binding Error}" Foreground="{StaticResource Warning}"
+                   Margin="3,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Error}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</Window>
