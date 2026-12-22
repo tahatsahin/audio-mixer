@@ -5,6 +5,7 @@ using AudioMix.Core;
 namespace AudioMix.Application;
 
 public enum MixerExitBehavior { RemoveMixEffects, RestoreOriginal, LeaveOutput }
+public enum TrayRightClickAction { QuickMixer, ContextMenu }
 
 public sealed record StoredLevel(float Volume, bool Muted)
 {
@@ -29,6 +30,7 @@ public sealed record DesktopSettings
     public bool StartMinimized { get; init; }
     public bool MinimizeToTray { get; init; }
     public bool CloseToTray { get; init; }
+    public TrayRightClickAction TrayRightClick { get; init; }
     public bool ActivateExistingInstance { get; init; } = true;
     public bool ConfirmExit { get; init; }
     public MixerExitBehavior ExitBehavior { get; init; }
@@ -61,6 +63,7 @@ public sealed record DesktopSettings
             PreferredEndpointId = endpoint,
             FollowDefault = FollowDefault || endpoint is null,
             ExitBehavior = Enum.IsDefined(ExitBehavior) ? ExitBehavior : MixerExitBehavior.RemoveMixEffects,
+            TrayRightClick = Enum.IsDefined(TrayRightClick) ? TrayRightClick : TrayRightClickAction.QuickMixer,
             Window = placement,
             Hotkeys = (Hotkeys ?? new HotkeyPreferences()).Validate(),
             Mixer = mixer with

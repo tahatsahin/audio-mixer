@@ -62,6 +62,13 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool StartMinimized { get => Current.StartMinimized; set => Change(s => s with { StartMinimized = value }); }
     public bool MinimizeToTray { get => Current.MinimizeToTray; set => Change(s => s with { MinimizeToTray = value }); }
     public bool CloseToTray { get => Current.CloseToTray; set => Change(s => s with { CloseToTray = value }); }
+    public TrayRightClickAction TrayRightClick { get => Current.TrayRightClick; set => Change(s => s with { TrayRightClick = value }); }
+    public sealed record TrayOption(TrayRightClickAction Mode, string Name);
+    public IReadOnlyList<TrayOption> TrayOptions { get; } =
+    [
+        new(TrayRightClickAction.QuickMixer, "Open Quick Mixer"),
+        new(TrayRightClickAction.ContextMenu, "Open traditional context menu")
+    ];
     public bool ActivateExistingInstance { get => Current.ActivateExistingInstance; set => Change(s => s with { ActivateExistingInstance = value }); }
     public bool ConfirmExit { get => Current.ConfirmExit; set => Change(s => s with { ConfirmExit = value }); }
     public bool Compact

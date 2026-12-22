@@ -48,6 +48,9 @@
                         <CheckBox Content="Close to tray" IsChecked="{Binding CloseToTray}" />
                         <CheckBox Content="Activate existing window when launched again" IsChecked="{Binding ActivateExistingInstance}" />
                         <CheckBox Content="Confirm before exiting" IsChecked="{Binding ConfirmExit}" />
+                        <TextBlock Text="Tray icon right-click" Margin="0,7,0,3" />
+                        <ComboBox ItemsSource="{Binding TrayOptions}" DisplayMemberPath="Name" SelectedValuePath="Mode"
+                                  SelectedValue="{Binding TrayRightClick}" AutomationProperties.Name="Tray icon right-click" />
                         <TextBlock Text="AudioMix allows one mixer instance per Windows session." Style="{StaticResource SmallText}"
                                    Margin="0,7,0,0" TextWrapping="Wrap" />
                         <Button Content="Reset desktop preferences" HorizontalAlignment="Left" Margin="0,12,0,0"

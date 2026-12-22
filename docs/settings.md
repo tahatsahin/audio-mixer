@@ -5,7 +5,7 @@ to use the existing audio, classification, and mixer services.
 
 | Tab | Controls |
 | --- | --- |
-| General | Start with Windows, start minimized, minimize or close to tray, activate the existing mixer on a second launch, confirm exit, and reset desktop preferences |
+| General | Start with Windows, start minimized, minimize or close to tray, tray icon right-click behavior, activate the existing mixer on a second launch, confirm exit, and reset desktop preferences |
 | Audio | Follow the Windows playback default or choose a preferred monitor, set meter refresh rate, choose how session levels are left on exit, and reset the mixer |
 | Classification | View, edit and save, or remove individual executable overrides. Reset all returns applications to automatic classification. |
 | Appearance | Compact cards, inactive application visibility, and expanded technical session details |

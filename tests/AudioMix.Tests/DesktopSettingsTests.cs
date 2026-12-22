@@ -17,6 +17,7 @@ public sealed class DesktopSettingsTests : IDisposable
         {
             StartWithWindows = true, StartMinimized = true, MinimizeToTray = true,
             CloseToTray = true, ActivateExistingInstance = false, ConfirmExit = true,
+            TrayRightClick = TrayRightClickAction.ContextMenu,
             ExitBehavior = MixerExitBehavior.RestoreOriginal, FollowDefault = false,
             PreferredEndpointId = "stable-device", MeterRate = 17, Compact = true,
             ShowInactive = false, ShowTechnicalDetails = true,
@@ -51,7 +52,7 @@ public sealed class DesktopSettingsTests : IDisposable
     {
         var store = new JsonDesktopSettings(Path.Combine(directory, "settings.json"));
         await File.WriteAllTextAsync(store.FilePath, """
-            {"Version":1,"MeterRate":41,"FollowDefault":false,"ExitBehavior":500,
+            {"Version":1,"MeterRate":41,"FollowDefault":false,"ExitBehavior":500,"TrayRightClick":500,
              "Window":{"Left":0,"Top":0,"Width":-100,"Height":0},
              "Mixer":{"Balance":-1,"Applications":{"12345":{"Volume":1,"Muted":true},"EXE:VLC.EXE":{"Volume":2,"Muted":false},
              "APP:VALID":{"Volume":0.65,"Muted":true}}}}
@@ -62,8 +63,21 @@ public sealed class DesktopSettingsTests : IDisposable
         Assert.True(settings.FollowDefault);
         Assert.Null(settings.Window);
         Assert.Equal(MixerExitBehavior.RemoveMixEffects, settings.ExitBehavior);
+        Assert.Equal(TrayRightClickAction.QuickMixer, settings.TrayRightClick);
         Assert.Equal(0.5f, settings.Mixer.Balance);
         Assert.Equal("APP:VALID", Assert.Single(settings.Mixer.Applications).Key);
+    }
+
+    [Fact]
+    public async Task LegacySettingsDefaultToQuickMixer()
+    {
+        var store = new JsonDesktopSettings(Path.Combine(directory, "settings.json"));
+        await File.WriteAllTextAsync(store.FilePath, """{"Version":1,"CloseToTray":true}""");
+
+        var read = await store.LoadAsync();
+
+        Assert.True(read.Settings.CloseToTray);
+        Assert.Equal(TrayRightClickAction.QuickMixer, read.Settings.TrayRightClick);
     }
 
     [Fact]

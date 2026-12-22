@@ -70,6 +70,9 @@ public partial class App : System.Windows.Application
         var exiting = false;
         var canClose = false;
         SettingsWindow? settingsWindow = null;
+        QuickMixerWindow? quickMixer = null;
+        (System.Drawing.Point Point, long Time)? popupDismissal = null;
+        var dismissOnRightRelease = false;
         var shortcutFeedback = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         shortcutFeedback.Tick += (_, _) =>
         {
@@ -122,6 +125,7 @@ public partial class App : System.Windows.Application
         {
             if (exiting)
                 return;
+            quickMixer?.Close();
             window.Show();
             if (window.WindowState == WindowState.Minimized)
                 window.WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
@@ -193,6 +197,7 @@ public partial class App : System.Windows.Application
         {
             if (exiting)
                 return;
+            quickMixer?.Close();
             if (!windowsEnding && configuration.Value.ConfirmExit &&
                 MessageBox.Show("Exit AudioMix?", "AudioMix", MessageBoxButton.YesNo, MessageBoxImage.Question)
                     != MessageBoxResult.Yes)
@@ -201,6 +206,7 @@ public partial class App : System.Windows.Application
             exiting = true;
             shortcutFeedback.Stop();
             configuration.Changed -= RefreshHotkeys;
+            configuration.Changed -= RefreshTrayMenu;
             hotkeys?.Dispose();
             hotkeys = null;
             SavePlacement();
@@ -291,10 +297,70 @@ public partial class App : System.Windows.Application
         {
             Icon = System.Drawing.SystemIcons.Application,
             Text = "AudioMix",
-            ContextMenuStrip = trayMenu,
             Visible = true
         };
-        tray.DoubleClick += (_, _) => ShowMixer();
+
+        void RefreshTrayMenu()
+        {
+            var menu = configuration.Value.TrayRightClick == TrayRightClickAction.ContextMenu ? trayMenu : null;
+            if (tray!.ContextMenuStrip != menu)
+            {
+                quickMixer?.Close();
+                tray.ContextMenuStrip = menu;
+            }
+        }
+
+        tray.MouseDown += (_, args) =>
+        {
+            if (args.Button != Forms.MouseButtons.Right || tray.ContextMenuStrip is not null)
+                return;
+
+            var pointer = Forms.Cursor.Position;
+            var tolerance = Forms.SystemInformation.DoubleClickSize;
+            // The Shell can deactivate the popup before delivering the icon's second press.
+            dismissOnRightRelease = quickMixer is not null || (popupDismissal is { } dismissal &&
+                Environment.TickCount64 - dismissal.Time <= Forms.SystemInformation.DoubleClickTime &&
+                Math.Abs(pointer.X - dismissal.Point.X) <= tolerance.Width &&
+                Math.Abs(pointer.Y - dismissal.Point.Y) <= tolerance.Height);
+            popupDismissal = null;
+        };
+        tray.MouseUp += (_, args) =>
+        {
+            if (exiting)
+                return;
+            if (args.Button == Forms.MouseButtons.Left)
+            {
+                ShowMixer();
+                return;
+            }
+            if (args.Button != Forms.MouseButtons.Right || tray.ContextMenuStrip is not null)
+                return;
+
+            if (dismissOnRightRelease || quickMixer is not null)
+            {
+                dismissOnRightRelease = false;
+                quickMixer?.Close();
+                popupDismissal = null;
+                return;
+            }
+
+            var popup = new QuickMixerWindow { DataContext = viewModel };
+            quickMixer = popup;
+            popup.FullMixerRequested += ShowMixer;
+            popup.SettingsRequested += ShowSettings;
+            popup.ExitRequested += () => _ = ExitAsync();
+            popup.TrayAudioActionRequested += action => PerformShortcut(action, fromHotkey: false);
+            popup.Closed += (_, _) =>
+            {
+                quickMixer = null;
+                popup.DataContext = null;
+                if (popup.RightPressAtDeactivation is { } point)
+                    popupDismissal = (point, Environment.TickCount64);
+            };
+            popup.ShowNear(Forms.Cursor.Position);
+        };
+        configuration.Changed += RefreshTrayMenu;
+        RefreshTrayMenu();
         activationWait = ThreadPool.RegisterWaitForSingleObject(activateEvent, (_, _) =>
             _ = Dispatcher.InvokeAsync(() =>
             {

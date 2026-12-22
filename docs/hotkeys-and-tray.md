@@ -1,8 +1,38 @@
 # Tray controls and global shortcuts
 
-The AudioMix notification-area icon opens the mixer on double-click. Its menu
-includes Open mixer, Increase Game balance, Increase Chat balance, Reset
-ChatMix, Toggle Game mute, Toggle Chat mute, Settings, and Exit.
+Left-click the AudioMix notification-area icon to open or restore the Full
+Mixer. Right-click it to toggle the Quick Mixer. Click another window or
+press Escape to dismiss it. **Settings → General → Tray icon right-click**
+can switch to the traditional context menu immediately. Existing settings
+files default to the Quick Mixer.
+
+The Quick Mixer shows the monitored playback endpoint, endpoint master
+volume and mute, ChatMix, and the five category faders and mutes. The footer
+places **Exit AudioMix** to the right of **Open Full Mixer**. The
+overflow provides Full Mixer, Settings, Exit AudioMix, and the existing
+tray balance and mute shortcuts. The overflow expands within the same
+window so it keeps focus while in use. Both mixer windows bind to the same
+view model, audio engine, and preferences. Only the Full Mixer uses visual
+meter sampling.
+
+The Quick Mixer is a borderless WPF tool window without a taskbar entry.
+AudioMix retains its Windows Forms notification icon and its traditional
+menu. Windows Forms does not expose the icon identifier needed to read the
+Shell icon rectangle. AudioMix anchors the popup to the tray click's screen
+position, uses the monitor work area to infer the taskbar edge, and clamps
+its bounds in screen pixels after applying WPF's monitor DPI. Auto-hide falls
+back to the nearest screen edge. Small work areas can scroll the contents.
+A new popup is created on demand and closed when dismissed. Its close leaves
+the application running and releases the popup window handle.
+
+Windows verification with simulated audio state covered activation, outside
+click and Escape dismissal, drag capture across the popup boundary, shared
+master-volume bindings, overflow focus, and release of the window handle
+over 20 open and close cycles. Placement was exercised on the current
+monitor and with simulated work areas for all taskbar edges and a 200% pixel
+footprint. The captures are in `artifacts/quick-mixer`. Explorer tray gestures,
+live audio, mixed-DPI transitions, and exit policies with the real audio engine
+are covered by the manual steps below.
 
 Start minimized, minimize to tray, and close to tray use the existing General
 settings. Use **Exit** to stop the mixer and apply the configured audio exit
@@ -41,16 +71,30 @@ dotnet test AudioMix.slnx --no-build
 dotnet run --project src/AudioMix.Desktop --no-build
 ```
 
-1. Assign shortcuts, set a custom ChatMix step, and apply. Try entering the
+1. Enable close to tray and close the Full Mixer. Right-click the tray icon
+   to open the Quick Mixer, right-click again to close it, then use left-click
+   to restore the Full Mixer. Test the icon in the overflow area as well as
+   pinned to the taskbar.
+2. Verify dismissal by Escape and by clicking outside. Drag an expanded
+   slider hit area beyond the popup bounds and release. Open the overflow and
+   verify it stays open until a command or dismissal. Confirm that changes
+   to ChatMix, master volume, category levels and mute appear in the Full Mixer.
+3. Check placement on the available monitors, including different scaling
+   percentages, auto-hide, and taskbar edges supported by Windows. Open and
+   dismiss repeatedly and confirm only one popup appears and audio keeps
+   running. Switch right-click to the traditional menu and back. Restart to
+   verify the preference persists. Test explicit Exit from both modes,
+   including enabled exit confirmation.
+4. Assign shortcuts, set a custom ChatMix step, and apply. Try entering the
    same chord twice and verify that the previous shortcuts remain active.
-2. Minimize or close to tray, use the tray ChatMix commands and shortcuts, then
+5. Minimize or close to tray, use the tray ChatMix commands and shortcuts, then
    reopen the mixer to check balance and mute. Confirm that activity meters
    resume only once the window is visible.
-3. Use an idle test endpoint to verify the master shortcuts and restore its
+6. Use an idle test endpoint to verify the master shortcuts and restore its
    original level afterward. Enable feedback and try a ChatMix shortcut from
    another Windows application.
-4. Assign a chord used by another application and verify that AudioMix reports
+7. Assign a chord used by another application and verify that AudioMix reports
    the conflict. Release the chord in that application and apply again.
-5. Use the tray Exit action and verify the configured exit behavior. Launch
+8. Use the tray Exit action and verify the configured exit behavior. Launch
    AudioMix again and confirm that the shortcuts, step, and feedback setting
    are restored.
