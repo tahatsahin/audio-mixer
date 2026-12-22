@@ -39,7 +39,9 @@ internal sealed class SettingsSession(JsonDesktopSettings store, DesktopSettings
             Log(Warning);
     }
 
-    public void Change(Func<DesktopSettings, DesktopSettings> update)
+    public void Change(Func<DesktopSettings, DesktopSettings> update) => Change(update, notify: true);
+
+    private void Change(Func<DesktopSettings, DesktopSettings> update, bool notify)
     {
         var changed = update(Value);
         if (changed == Value)
@@ -47,7 +49,8 @@ internal sealed class SettingsSession(JsonDesktopSettings store, DesktopSettings
 
         Value = changed;
         revision++;
-        Changed?.Invoke();
+        if (notify)
+            Changed?.Invoke();
         timer.Stop();
         if (loaded.CanSave)
             timer.Start();
@@ -60,7 +63,7 @@ internal sealed class SettingsSession(JsonDesktopSettings store, DesktopSettings
             Equivalent(current.Categories, mixer.Categories))
             return;
 
-        Change(settings => settings with { Mixer = mixer });
+        Change(settings => settings with { Mixer = mixer }, notify: false);
     }
 
     private static bool Equivalent<TKey>(Dictionary<TKey, StoredLevel> a, Dictionary<TKey, StoredLevel> b)
@@ -76,6 +79,7 @@ internal sealed class SettingsSession(JsonDesktopSettings store, DesktopSettings
             return;
 
         await writer.WaitAsync();
+        var previousWarning = Warning;
         try
         {
             if (savedRevision == revision)
@@ -93,7 +97,8 @@ internal sealed class SettingsSession(JsonDesktopSettings store, DesktopSettings
         finally
         {
             writer.Release();
-            Changed?.Invoke();
+            if (previousWarning != Warning)
+                Changed?.Invoke();
         }
     }
 

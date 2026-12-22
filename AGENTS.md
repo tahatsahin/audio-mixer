@@ -69,3 +69,60 @@ The application must be hardware-independent.
 - No unexplained build warnings.
 - Documentation is updated.
 - Manual verification steps are provided.
+
+## Existing Codebase Rules
+
+- Inspect existing implementations before adding features.
+- Reuse working components.
+- Do not recreate the project.
+- Do not perform unnecessary architectural rewrites.
+- Do not create duplicate services.
+- Preserve existing user settings.
+- Fix root causes rather than symptoms.
+
+## UI Quality Rules
+
+- Preserve the established dark theme.
+- Use real application icons whenever available.
+- Use friendly application names.
+- Match application accent colors to their categories.
+- Use reusable WPF control templates.
+- Keep application cards compact.
+- Do not add non-functional UI controls.
+- Preserve native Windows window behavior.
+- Support keyboard navigation and high DPI scaling.
+
+## Audio Safety Rules
+
+- Never calculate volume from an already attenuated volume.
+- Keep master volume independent.
+- Preserve user mute preferences.
+- Handle external Windows volume changes.
+- Avoid feedback loops.
+- Do not capture or record audio.
+- Do not introduce virtual audio drivers without approval.
+- Do not use undocumented Windows APIs without approval.
+
+## Performance Rules
+
+- Do not create a timer for every audio session.
+- Centralize audio meter updates.
+- Suspend unnecessary visual updates while hidden.
+- Cache icons and application metadata.
+- Avoid excessive configuration writes.
+- Dispose native resources correctly.
+- Measure performance before making performance claims.
+
+## Phase Completion Rules
+
+At the end of each phase:
+
+1. Build the solution.
+2. Run automated tests.
+3. Review modified code.
+4. Check for regressions.
+5. Update documentation.
+6. Report confirmed issues and fixes.
+7. Report unverified behavior.
+8. Provide manual verification steps.
+9. Stop and wait for the next phase.

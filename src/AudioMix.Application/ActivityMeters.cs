@@ -4,7 +4,7 @@ namespace AudioMix.Application;
 
 public interface IAudioMeterSource
 {
-    Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync();
+    Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync(string? endpointId = null);
 }
 
 public enum AudioActivity { Unavailable, Silent, Active }
@@ -81,7 +81,7 @@ public sealed class MeterSampler(IAudioMeterSource source, TimeProvider? timePro
         meters.Reset();
     }
 
-    public async Task<MeterFrame?> SampleAsync(Func<IReadOnlyList<MixedSession>> getTopology)
+    public async Task<MeterFrame?> SampleAsync(Func<IReadOnlyList<MixedSession>> getTopology, string? endpointId = null)
     {
         if (!visible || sampling)
             return null;
@@ -90,7 +90,7 @@ public sealed class MeterSampler(IAudioMeterSource source, TimeProvider? timePro
         sampling = true;
         try
         {
-            var samples = await source.ReadPeaksAsync();
+            var samples = await source.ReadPeaksAsync(endpointId);
             if (currentGeneration != generation)
                 return null;
 

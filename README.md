@@ -40,3 +40,5 @@ See [Settings](docs/settings.md) for per-user persistence, startup and tray
 behavior, diagnostics, and manual checks.
 See [tray controls and global shortcuts](docs/hotkeys-and-tray.md) to
 configure keyboard controls and ChatMix feedback.
+See the [performance and stability audit](docs/PERFORMANCE.md) for measured
+Windows adapter results and desktop profiling steps.

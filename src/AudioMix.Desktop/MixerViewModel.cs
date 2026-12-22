@@ -244,8 +244,12 @@ internal sealed partial class MixerViewModel(
 
     public void SetMeterVisibility(bool visible)
     {
+        var showing = visible && !meterWindowVisible;
         meterWindowVisible = visible;
-        UpdateMeterPolling();
+        if (showing && lastSnapshot is { } snapshot)
+            Apply(snapshot);
+        else
+            UpdateMeterPolling();
     }
 
     private void UpdateMeterPolling()
@@ -254,7 +258,7 @@ internal sealed partial class MixerViewModel(
         meterSampler.SetVisible(enabled);
         if (enabled)
             meterTimer.Start();
-        else
+        else if (meterTimer.IsEnabled)
         {
             meterTimer.Stop();
             ApplyMeters(null);
@@ -271,7 +275,7 @@ internal sealed partial class MixerViewModel(
     {
         try
         {
-            var frame = await meterSampler.SampleAsync(() => meterTopology);
+            var frame = await meterSampler.SampleAsync(() => meterTopology, monitoredEndpoint);
             if (frame is not null)
                 ApplyMeters(frame);
         }
@@ -422,6 +426,11 @@ internal sealed partial class MixerViewModel(
             SessionCount = snapshot.Sessions.Count;
             ActiveSessionCount = snapshot.Sessions.Count(item => item.Session.State == SessionState.Active);
             EngineStatus = Error is not null ? "Audio needs attention" : Ready ? "Engine ready" : "Waiting for endpoint";
+            foreach (var category in Categories)
+                category.Update(snapshot.Categories.GetValueOrDefault(category.Category, MixControls.Default), snapshot.Balance);
+            if (!meterWindowVisible)
+                return;
+
             var active = groups.Select(group => group.Key).ToHashSet();
             foreach (var id in applications.Keys.Where(id => !active.Contains(id)).ToArray())
                 applications.Remove(id);
@@ -440,7 +449,6 @@ internal sealed partial class MixerViewModel(
 
             foreach (var category in Categories)
             {
-                category.Update(snapshot.Categories.GetValueOrDefault(category.Category, MixControls.Default), snapshot.Balance);
                 var rows = groups.Where(group => group.First().Category == category.Category &&
                     (configuration?.Value.ShowInactive != false || group.Any(item => item.Session.State == SessionState.Active)))
                     .Select(group => applications[group.Key]).OrderBy(strip => strip.Name, StringComparer.OrdinalIgnoreCase)
@@ -479,6 +487,8 @@ internal sealed partial class MixerViewModel(
         var selectionPending = IsPending(this, nameof(SelectedEndpointKey));
         if (monitoredEndpoint != snapshot.MonitoredEndpointId)
         {
+            meterSampler.SetVisible(false);
+            ApplyMeters(null);
             // Discard edits still queued for the device that just went away.
             pending.Remove((this, nameof(MasterVolume)));
             pending.Remove((this, nameof(MasterMuted)));

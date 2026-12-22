@@ -99,7 +99,8 @@ public sealed class ActivityMeterTests
         Assert.Null(await sampler.SampleAsync(() => [session]));
         Assert.Equal(0, source.Calls);
         sampler.SetVisible(true);
-        var pending = sampler.SampleAsync(() => [session]);
+        var pending = sampler.SampleAsync(() => [session], "first");
+        Assert.Equal("first", source.LastEndpoint);
         Assert.Null(await sampler.SampleAsync(() => [session]));
         sampler.SetVisible(false);
         source.Next.SetResult(new Dictionary<SessionKey, float> { [session.Session.Key] = 1f });
@@ -109,7 +110,8 @@ public sealed class ActivityMeterTests
 
         sampler.SetVisible(true);
         source.Next = new();
-        var resumed = sampler.SampleAsync(() => [session]);
+        var resumed = sampler.SampleAsync(() => [session], "second");
+        Assert.Equal("second", source.LastEndpoint);
         source.Next.SetResult(new Dictionary<SessionKey, float> { [session.Session.Key] = 0f });
         Assert.Equal(AudioActivity.Silent, (await resumed)!.Applications[session.ApplicationId].Activity);
         Assert.Equal(2, source.Calls);
@@ -122,13 +124,37 @@ public sealed class ActivityMeterTests
             MixControls.Default, MixControls.Default);
     }
 
+    [Fact]
+    public async Task ReopeningOnAnotherEndpointDiscardsTheOldInFlightFrame()
+    {
+        var source = new FakeMeterSource();
+        var sampler = new MeterSampler(source);
+        var session = Session("chrome", "one", ApplicationCategory.Media);
+        sampler.SetVisible(true);
+        var old = sampler.SampleAsync(() => [session], "first");
+        sampler.SetVisible(false);
+        sampler.SetVisible(true);
+        Assert.Null(await sampler.SampleAsync(() => [session], "second"));
+        source.Next.SetResult(new Dictionary<SessionKey, float> { [session.Session.Key] = 1f });
+        Assert.Null(await old);
+
+        source.Next = new();
+        var fresh = sampler.SampleAsync(() => [session], "second");
+        source.Next.SetResult(new Dictionary<SessionKey, float> { [session.Session.Key] = 0f });
+        Assert.Equal(AudioActivity.Silent, (await fresh)!.Sessions[session.Session.Key].Activity);
+        Assert.Equal("second", source.LastEndpoint);
+    }
+
     private sealed class FakeMeterSource : IAudioMeterSource
     {
         public int Calls { get; private set; }
         public TaskCompletionSource<IReadOnlyDictionary<SessionKey, float>> Next { get; set; } = new();
 
-        public Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync()
+        public string? LastEndpoint { get; private set; }
+
+        public Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync(string? endpointId = null)
         {
+            LastEndpoint = endpointId;
             Calls++;
             return Next.Task;
         }

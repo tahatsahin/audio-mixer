@@ -41,12 +41,15 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
     public ChannelReader<bool> Changes => changes.Reader;
 
-    public Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync() =>
+    public Task<IReadOnlyDictionary<SessionKey, float>> ReadPeaksAsync(string? endpointId = null) =>
         InvokeAsync<IReadOnlyDictionary<SessionKey, float>>(() =>
         {
             var peaks = new Dictionary<SessionKey, float>();
             foreach (var endpoint in endpoints.Values)
             {
+                if (endpointId is not null && endpoint.Id != endpointId)
+                    continue;
+
                 foreach (var session in endpoint.Sessions.Values.ToArray())
                 {
                     if (session.MeterUnsupported)
@@ -245,7 +248,14 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
             while (work.Reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
             {
                 while (work.Reader.TryRead(out var action))
-                    action();
+                {
+                    try { action(); }
+                    catch (Exception ex) when (ex is COMException or InvalidComObjectException or UnauthorizedAccessException)
+                    {
+                        RecordError("Audio notification", ex);
+                        SignalChange();
+                    }
+                }
             }
         }
         finally
@@ -637,7 +647,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
     private void SignalChange() => changes.Writer.TryWrite(true);
 
-    private void RecordError(string operation, COMException ex)
+    private void RecordError(string operation, Exception ex)
     {
         if (errors.Count == 16)
             errors.RemoveAt(0);
