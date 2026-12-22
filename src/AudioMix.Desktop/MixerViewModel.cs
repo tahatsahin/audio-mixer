@@ -85,6 +85,9 @@ internal sealed partial class MixerViewModel(
     private string outputDevice = "Detecting playback devices…";
 
     [ObservableProperty]
+    private string? unavailableEndpointNotice;
+
+    [ObservableProperty]
     private string windowsPlaybackDefault = "Unavailable";
 
     [ObservableProperty]
@@ -473,15 +476,19 @@ internal sealed partial class MixerViewModel(
         WindowsCommunicationsDefault = snapshot.Devices.FirstOrDefault(device => device.IsDefaultCommunications) is { } communications
             ? DeviceLabel(communications) : "Unavailable";
 
-        var options = new List<EndpointOption> { new("", $"Follow default · {WindowsPlaybackDefault}") };
-        options.AddRange(snapshot.Devices.OrderByDescending(device => device.IsAvailable)
-            .ThenBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(device => new EndpointOption(device.Id, DeviceLabel(device))));
-        if (requestedEndpoint.Length > 0 && !options.Any(option => option.Id == requestedEndpoint))
-            options.Add(new EndpointOption(requestedEndpoint, $"{requestedEndpointName ?? "Selected endpoint"} (disconnected)"));
+        var options = new List<EndpointOption> { new("", $"Follow Windows default · {WindowsPlaybackDefault}") };
+        options.AddRange(PlaybackEndpointChoices.Available(snapshot.Devices)
+            .OrderBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(device => device.Id, StringComparer.Ordinal)
+            .Select(device => new EndpointOption(device.Id, device.Name)));
+        var requestedDevice = snapshot.Devices.FirstOrDefault(device => device.Id == requestedEndpoint);
+        requestedEndpointName = requestedDevice?.Name ?? requestedEndpointName;
+        var requestedAvailable = options.Any(option => option.Id == requestedEndpoint);
         if (!EndpointOptions.SequenceEqual(options))
             EndpointOptions = options;
-        SelectedEndpointKey = requestedEndpoint;
+        SelectedEndpointKey = requestedAvailable ? requestedEndpoint : null;
+        UnavailableEndpointNotice = requestedAvailable ? null :
+            $"{requestedEndpointName ?? "Preferred endpoint"} (unavailable)";
 
         var selected = snapshot.Devices.FirstOrDefault(device => device.Id == snapshot.MonitoredEndpointId);
         var selectionPending = IsPending(this, nameof(SelectedEndpointKey));
@@ -495,8 +502,7 @@ internal sealed partial class MixerViewModel(
         }
         monitoredEndpoint = snapshot.MonitoredEndpointId;
         Ready = selected is not null && !selectionPending;
-        OutputDevice = selected?.Name ?? (requestedEndpoint.Length == 0 ? "No default playback endpoint" :
-            options.First(option => option.Id == requestedEndpoint).Label);
+        OutputDevice = UnavailableEndpointNotice ?? selected?.Name ?? "No default playback endpoint";
         CanSetMasterVolume = Ready && selected?.MasterVolume.HasValue == true;
         CanSetMasterMute = Ready && selected?.MasterMuted.HasValue == true;
         if (!IsPending(this, nameof(MasterVolume)))
@@ -581,7 +587,7 @@ internal sealed partial class ApplicationStrip : ObservableObject
     private readonly ApplicationIcons icons;
     private readonly MixApplicationId id;
     private readonly string? executable;
-    private readonly HashSet<string> attemptedIcons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> attemptedIcons = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<MixedSession> currentSessions = [];
 
     public ApplicationStrip(MixerViewModel owner, ApplicationIcons icons, MixedSession first)
@@ -685,9 +691,16 @@ internal sealed partial class ApplicationStrip : ObservableObject
         {
             foreach (var session in sessions)
             {
-                if (session.Session.Identity is { } identity &&
-                    ApplicationIcons.GetSourceKey(identity) is { } source && attemptedIcons.Add(source))
-                    _ = LoadIconAsync(identity);
+                if (session.Session.Identity is not { Kind: not ApplicationIdentityKind.SystemSounds } identity)
+                    continue;
+                var source = ApplicationIcons.GetSourceKey(identity);
+                var now = Environment.TickCount64;
+                if (attemptedIcons.TryGetValue(source, out var previous) && now - previous < 30_000)
+                    continue;
+                if (attemptedIcons.Count >= 16)
+                    attemptedIcons.Remove(attemptedIcons.MinBy(entry => entry.Value).Key);
+                attemptedIcons[source] = now;
+                _ = LoadIconAsync(identity);
             }
         }
     }

@@ -34,6 +34,32 @@ public sealed class AudioMixerTests
     }
 
     [Fact]
+    public async Task VersionedInstallRestoresLegacyPreferencesFromTheSameRoot()
+    {
+        var identity = ApplicationIdentityResolver.Resolve(21,
+            executablePath: @"C:\Apps\Discord\app-1.0.100\Discord.exe");
+        var session = CreateSession("Discord.exe", "updated", 1f) with { Identity = identity };
+        var saved = new StoredMixer
+        {
+            Applications = new()
+            {
+                [@"PATH:C:\APPS\DISCORD\APP-1.0.9\DISCORD.EXE"] = new(0.9f, false),
+                [@"PATH:C:\APPS\DISCORD\APP-1.0.80\DISCORD.EXE"] = new(0.6f, true),
+                [@"PATH:D:\APPS\DISCORD\APP-1.0.99\DISCORD.EXE"] = new(0.1f, false)
+            }
+        };
+        using var mixer = new AudioMixer(new FakeEngine(session), new SessionClassification(new NoOverrides()), saved: saved);
+
+        var snapshot = await mixer.RefreshAsync();
+        var mixed = Assert.Single(snapshot.Sessions);
+        Assert.Equal(ApplicationCategory.Chat, mixed.Category);
+        Assert.Equal(new MixControls(new MixLevel(0.6f), true), mixed.Application);
+        Assert.Equal(new StoredLevel(0.6f, true), snapshot.Mixer.Applications[identity.StableId!]);
+        Assert.Equal(new StoredLevel(0.1f, false),
+            snapshot.Mixer.Applications[@"PATH:D:\APPS\DISCORD\APP-1.0.99\DISCORD.EXE"]);
+    }
+
+    [Fact]
     public async Task RestoreOriginalDoesNotOverwriteAChangeWaitingForItsWindowsNotification()
     {
         var session = CreateSession("discord", "chat", 0.8f);

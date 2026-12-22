@@ -36,4 +36,8 @@ public sealed record ApplicationMetadata(
     string? PackageFamilyName,
     string DisplayName,
     string? StableId,
-    ApplicationIdentityKind Kind);
+    ApplicationIdentityKind Kind)
+{
+    public string? MainExecutablePath { get; init; }
+    public string? SessionIconPath { get; init; }
+}

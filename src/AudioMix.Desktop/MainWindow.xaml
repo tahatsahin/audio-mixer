@@ -240,6 +240,18 @@
                     <ComboBox ItemsSource="{Binding EndpointOptions}" SelectedValuePath="Id" Margin="0,3,0,0"
                               SelectedValue="{Binding SelectedEndpointKey, Mode=TwoWay}" ToolTip="{Binding OutputDevice}"
                               AutomationProperties.Name="AudioMix monitored playback endpoint" />
+                    <TextBlock Text="{Binding UnavailableEndpointNotice}" ToolTip="{Binding UnavailableEndpointNotice}"
+                               Foreground="{StaticResource Warning}" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SmallText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UnavailableEndpointNotice}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,7,0">
                     <TextBlock Text="Device master" Style="{StaticResource SmallText}" />

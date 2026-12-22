@@ -50,7 +50,7 @@ internal sealed class SessionCreatedCallback(Func<IntPtr, bool> enqueue) : ISess
 
 [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
 internal sealed class SessionNotifications(
-    Action changed, Action ended, Action<float, bool, Guid> volumeChanged) : IAudioSessionEvents
+    Action changed, Action ended, Action<float, bool, Guid> volumeChanged, Action<string> iconChanged) : IAudioSessionEvents
 {
     public int OnStateChanged(AudioSessionState state)
     {
@@ -74,7 +74,11 @@ internal sealed class SessionNotifications(
     }
 
     public int OnDisplayNameChanged(string name, ref Guid context) => 0;
-    public int OnIconPathChanged(string path, ref Guid context) => 0;
+    public int OnIconPathChanged(string path, ref Guid context)
+    {
+        iconChanged(path);
+        return 0;
+    }
     public int OnChannelVolumeChanged(uint count, IntPtr volumes, uint channel, ref Guid context) => 0;
     public int OnGroupingParamChanged(ref Guid grouping, ref Guid context) => 0;
 }

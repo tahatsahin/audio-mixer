@@ -50,6 +50,48 @@ public sealed class ApplicationIdentityTests
     }
 
     [Fact]
+    public void VersionedDesktopInstallKeepsItsIdAndDoesNotMergeOtherInstallations()
+    {
+        var old = ApplicationIdentityResolver.Resolve(1, executablePath: @"C:\Apps\Discord\app-1.0.9000\Discord.exe");
+        var updated = ApplicationIdentityResolver.Resolve(2, executablePath: @"C:\Apps\Discord\app-1.0.9999\Discord.exe");
+        var other = ApplicationIdentityResolver.Resolve(3, executablePath: @"D:\Apps\Discord\app-1.0.9999\Discord.exe");
+        var unrelatedLayout = ApplicationIdentityResolver.Resolve(4, executablePath: @"C:\Apps\Games\app-1.0.9999\Discord.exe");
+
+        Assert.Equal(@"PATH:C:\APPS\DISCORD\DISCORD.EXE", old.StableId);
+        Assert.Equal(old.StableId, updated.StableId);
+        Assert.NotEqual(old.StableId, other.StableId);
+        Assert.Equal(@"PATH:C:\APPS\GAMES\APP-1.0.9999\DISCORD.EXE", unrelatedLayout.StableId);
+        Assert.Equal("Discord.exe", updated.ExecutableName);
+    }
+
+    [Fact]
+    public async Task PresentationOwnerDoesNotChangeSteamHelperGroupingOrOverrides()
+    {
+        var steam = ApplicationIdentityResolver.Resolve(1, executablePath: @"C:\Steam\steam.exe");
+        var helper = ApplicationIdentityResolver.Resolve(2,
+            executablePath: @"C:\Steam\bin\cef\cef.win64\steamwebhelper.exe") with
+        {
+            MainExecutablePath = steam.ExecutablePath
+        };
+        var game = ApplicationIdentityResolver.Resolve(3,
+            executablePath: @"C:\Steam\steamapps\common\dota 2 beta\game\bin\win64\dota2.exe");
+        var directory = Directory.CreateTempSubdirectory("audiomix-helper-");
+        try
+        {
+            var preferences = new JsonClassificationPreferences(Path.Combine(directory.FullName, "overrides.json"));
+            await preferences.SetOverrideAsync("steamwebhelper", ApplicationCategory.Media);
+            var classifier = await new SessionClassification(preferences).LoadClassifierAsync();
+
+            Assert.NotEqual(MixApplicationId.FromSession(Session(steam, "steam")),
+                MixApplicationId.FromSession(Session(helper, "helper")));
+            Assert.Equal(ApplicationCategory.Other, classifier.Classify(null, identity: steam));
+            Assert.Equal(ApplicationCategory.Media, classifier.Classify(null, identity: helper));
+            Assert.Equal(ApplicationCategory.Game, classifier.Classify(null, identity: game));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
     public void PackagedApplicationIdSurvivesProcessAndInstallLocationChanges()
     {
         var first = ApplicationIdentityResolver.Resolve(101, executablePath: @"C:\Store\Version1\player.exe",

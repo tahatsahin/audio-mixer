@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.IO;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -7,41 +8,46 @@ using AudioMix.Core;
 
 namespace AudioMix.Desktop;
 
-internal sealed class ApplicationIcons
+internal sealed class ApplicationIcons(Action<string> log)
 {
     private const int CacheCapacity = 128;
     private const uint IconFlag = 0x100;
     private const uint PidlFlag = 0x8;
     private const int ChangedApartment = unchecked((int)0x80010106);
 
-    private readonly Dictionary<string, Task<ImageSource?>> cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Task<ImageSource?> Task, long Started)> cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ImageSource> lastGood = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim extractionSlots = new(2);
 
-    public static string? GetSourceKey(ApplicationMetadata identity) =>
-        identity.ApplicationUserModelId is null && identity.ExecutablePath is null
-            ? null : $"{identity.ApplicationUserModelId}|{identity.ExecutablePath}";
+    public static string GetSourceKey(ApplicationMetadata identity) =>
+        $"{identity.StableId}|{identity.ApplicationUserModelId}|{identity.MainExecutablePath}|{identity.ExecutablePath}|{identity.SessionIconPath}";
 
     public Task<ImageSource?> GetAsync(ApplicationMetadata identity)
     {
         var key = GetSourceKey(identity);
-        if (key is null)
+        if (identity.Kind == ApplicationIdentityKind.SystemSounds)
             return Task.FromResult<ImageSource?>(null);
 
         lock (cache)
         {
             if (cache.TryGetValue(key, out var existing))
-                return existing;
+            {
+                if (!existing.Task.IsCompletedSuccessfully || existing.Task.Result is not null ||
+                    Environment.TickCount64 - existing.Started < 30_000)
+                    return existing.Task;
+                cache.Remove(key);
+            }
 
             if (cache.Count == CacheCapacity)
             {
-                var completed = cache.FirstOrDefault(entry => entry.Value.IsCompleted).Key;
+                var completed = cache.FirstOrDefault(entry => entry.Value.Task.IsCompleted).Key;
                 if (completed is null)
                     return Task.FromResult<ImageSource?>(null);
                 cache.Remove(completed);
             }
 
             var extraction = ExtractAsync(identity);
-            cache.Add(key, extraction);
+            cache.Add(key, (extraction, Environment.TickCount64));
             return extraction;
         }
     }
@@ -49,7 +55,25 @@ internal sealed class ApplicationIcons
     private async Task<ImageSource?> ExtractAsync(ApplicationMetadata identity)
     {
         await extractionSlots.WaitAsync().ConfigureAwait(false);
-        try { return await Task.Run(() => Extract(identity)).ConfigureAwait(false); }
+        try
+        {
+            var image = await Task.Run(() => Extract(identity)).ConfigureAwait(false);
+            if (image is null)
+                log($"Icon lookup failed for {identity.DisplayName} ({identity.ExecutablePath ?? "image path unavailable"}). " +
+                    $"Owner={identity.MainExecutablePath ?? "none"}; package={identity.ApplicationUserModelId ?? "none"}; " +
+                    $"session icon={identity.SessionIconPath ?? "none"}.");
+            lock (cache)
+            {
+                if (identity.StableId is not { } id)
+                    return image;
+                if (image is null)
+                    return lastGood.GetValueOrDefault(id);
+                if (lastGood.Count >= CacheCapacity && !lastGood.ContainsKey(id))
+                    lastGood.Remove(lastGood.Keys.First());
+                lastGood[id] = image;
+                return image;
+            }
+        }
         finally { extractionSlots.Release(); }
     }
 
@@ -79,17 +103,14 @@ internal sealed class ApplicationIcons
                 finally { Marshal.FreeCoTaskMem(item); }
             }
 
-            if (identity.ExecutablePath is not { } path)
-                return null;
-
-            if (SHGetFileInfoW(path, 0, out var file, InfoSize, IconFlag) != IntPtr.Zero)
-                return CopyIcon(file.Icon);
-
-            if (file.Icon != IntPtr.Zero)
-                DestroyIcon(file.Icon);
-            return null;
+            var main = identity.MainExecutablePath ?? identity.ExecutablePath;
+            return ReadResource(main)
+                ?? ReadShortcut(identity.DisplayName, main)
+                ?? ReadResource(identity.SessionIconPath)
+                ?? (identity.MainExecutablePath is null ? null : ReadResource(identity.ExecutablePath));
         }
-        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException or
+            IOException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
             return null;
         }
@@ -98,6 +119,78 @@ internal sealed class ApplicationIcons
             if (initialized >= 0)
                 CoUninitialize();
         }
+    }
+
+    private static ImageSource? ReadResource(string? location)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+            return null;
+        var path = Environment.ExpandEnvironmentVariables(location.Trim());
+        var index = 0;
+        var comma = path.LastIndexOf(',');
+        if (comma >= 0 && int.TryParse(path.AsSpan(comma + 1), out var resourceIndex))
+        {
+            path = path[..comma];
+            index = resourceIndex;
+        }
+        path = path.Trim().Trim('"');
+        if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' ||
+            !File.Exists(path))
+            return null;
+        ExtractIconExW(path, index, out var icon, IntPtr.Zero, 1);
+        return CopyIcon(icon);
+    }
+
+    private static ImageSource? ReadShortcut(string displayName, string? executable)
+    {
+        if (executable is null)
+            return null;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            displayName + ".lnk",
+            Path.GetFileNameWithoutExtension(executable) + ".lnk"
+        };
+        var roots = new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms,
+            Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory };
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null)
+            return null;
+        var shell = Activator.CreateInstance(shellType);
+        if (shell is null)
+            return null;
+        try
+        {
+            foreach (var root in roots.Select(Environment.GetFolderPath).Where(Directory.Exists))
+            {
+                var options = new EnumerationOptions
+                {
+                    IgnoreInaccessible = true,
+                    RecurseSubdirectories = true,
+                    MaxRecursionDepth = 3,
+                    AttributesToSkip = FileAttributes.ReparsePoint
+                };
+                foreach (var link in Directory.EnumerateFiles(root, "*.lnk", options).Take(512))
+                {
+                    if (!names.Contains(Path.GetFileName(link)))
+                        continue;
+                    object shortcut = ((dynamic)shell).CreateShortcut(link);
+                    try
+                    {
+                        if (string.Equals((string)((dynamic)shortcut).TargetPath, executable, StringComparison.OrdinalIgnoreCase) &&
+                            ReadResource((string)((dynamic)shortcut).IconLocation) is { } icon)
+                            return icon;
+                    }
+                    catch (Exception ex) when (ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+                    finally { Marshal.ReleaseComObject(shortcut); }
+                }
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            return null;
+        }
+        finally { Marshal.ReleaseComObject(shell); }
     }
 
     private static ImageSource? CopyIcon(IntPtr icon)
@@ -140,8 +233,8 @@ internal sealed class ApplicationIcons
         uint attributes, out uint attributesFound);
 
     [DllImport("shell32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern IntPtr SHGetFileInfoW(string path, uint attributes, out ShellFileInfo info,
-        uint size, uint flags);
+    private static extern uint ExtractIconExW(string path, int index, out IntPtr largeIcon,
+        IntPtr smallIcon, uint count);
 
     [DllImport("shell32.dll", EntryPoint = "SHGetFileInfoW", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern IntPtr SHGetFileInfoForItem(IntPtr item, uint attributes, out ShellFileInfo info,

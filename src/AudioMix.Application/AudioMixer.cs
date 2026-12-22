@@ -319,7 +319,7 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
             var first = sessions.First();
             state = new ApplicationState
             {
-                Controls = id.PersistentKey is { } key && storedApplications.TryGetValue(key, out var remembered)
+                Controls = FindStoredLevel(id.PersistentKey, first.Identity?.ExecutablePath) is { } remembered
                     ? remembered.ToControls()
                     : new MixControls(new MixLevel(first.Volume), sessions.Any(session => session.IsMuted))
             };
@@ -339,6 +339,35 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
                 state.MuteRevision = mute.Revision;
             }
         }
+    }
+
+    private StoredLevel? FindStoredLevel(string? key, string? executablePath)
+    {
+        if (key is null)
+            return null;
+        if (storedApplications.TryGetValue(key, out var saved))
+            return saved;
+        if (executablePath is null || key != "PATH:" + ApplicationIdentityResolver.StableDesktopPath(executablePath).ToUpperInvariant())
+            return null;
+
+        var oldKey = "PATH:" + executablePath.ToUpperInvariant();
+        if (oldKey == key)
+            return null;
+        if (storedApplications.TryGetValue(oldKey, out saved))
+            return saved;
+
+        // Carry forward the most recent known version from this installation root.
+        return storedApplications.Where(entry => entry.Key.StartsWith("PATH:", StringComparison.Ordinal) &&
+                entry.Key != key && "PATH:" + ApplicationIdentityResolver.StableDesktopPath(entry.Key[5..]) == key)
+            .Select(entry =>
+            {
+                var filename = ExecutableNames.FileName(entry.Key);
+                var directory = ExecutableNames.FileName(entry.Key[..^(filename.Length + 1)]);
+                return (Version: Version.Parse(directory[4..]), entry.Value);
+            })
+            .OrderByDescending(entry => entry.Version)
+            .Select(entry => entry.Value)
+            .FirstOrDefault();
     }
 
     private MixControls GetCategory(ApplicationCategory category) =>

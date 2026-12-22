@@ -14,6 +14,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
     private const int NotFound = unchecked((int)0x80070490);
     private const uint AllComContexts = 23;
     private static readonly Guid DeviceEnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    private static readonly PropertyKey ContainerIdProperty = new(new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
 
     private readonly Channel<Action> work = Channel.CreateUnbounded<Action>(new() { SingleReader = true });
     private readonly Channel<bool> changes = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
@@ -28,6 +29,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
     private IDeviceEnumerator? devices;
     private string? defaultDevice;
     private string? defaultCommunicationsDevice;
+    private string? defaultConsoleDevice;
     private int topologyQueued;
     private long externalRevision;
 
@@ -284,7 +286,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
         foreach (var endpoint in endpoints.Values)
             CloseEndpoint(endpoint);
         endpoints.Clear();
-        defaultDevice = defaultCommunicationsDevice = null;
+        defaultDevice = defaultCommunicationsDevice = defaultConsoleDevice = null;
     }
 
     private bool EnsureStarted()
@@ -326,7 +328,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
         {
             if (endpoints.TryGetValue(id, out var endpoint))
             {
-                endpoint.IsAvailable = false;
+                endpoint.State = null;
                 CloseEndpoint(endpoint);
             }
             RefreshEndpoints();
@@ -361,6 +363,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
         defaultDevice = GetDefaultId(Role.Multimedia);
         defaultCommunicationsDevice = GetDefaultId(Role.Communications);
+        defaultConsoleDevice = GetDefaultId(Role.Console);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         try
         {
@@ -375,16 +378,25 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
                     {
                         collection.Item(index, out device);
                         device.GetId(out var id);
-                        seen.Add(id);
+                        if (!seen.Add(id))
+                            continue;
                         if (!endpoints.TryGetValue(id, out var endpoint))
                         {
                             endpoint = new Endpoint(id);
                             endpoints.Add(id, endpoint);
                         }
-                        try { endpoint.Name = ReadFriendlyName(device); }
-                        catch (COMException ex) { RecordError("Read playback device name", ex); }
-                        device.GetState(out var state);
-                        endpoint.IsAvailable = state == DeviceState.Active;
+                        try
+                        {
+                            device.GetState(out var state);
+                            endpoint.State = state;
+                        }
+                        catch (COMException ex)
+                        {
+                            endpoint.State = null;
+                            RecordError("Read playback device state", ex);
+                        }
+                        try { ReadEndpointProperties(device, endpoint); }
+                        catch (COMException ex) { RecordError("Read playback device properties", ex); }
                         if (!endpoint.IsAvailable)
                         {
                             CloseEndpoint(endpoint);
@@ -431,7 +443,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
         return true;
     }
 
-    private static string ReadFriendlyName(IDevice device)
+    private static void ReadEndpointProperties(IDevice device, Endpoint endpoint)
     {
         device.OpenPropertyStore(0, out var properties);
         try
@@ -439,9 +451,25 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
             properties.GetValue(PropertyKeys.PKEY_Device_FriendlyName, out var value);
             try
             {
-                return value.Value as string ?? "Unknown";
+                endpoint.Name = value.Value as string ?? "Unknown";
             }
             finally { PropVariantClear(ref value); }
+
+            endpoint.ContainerId = null;
+            try
+            {
+                properties.GetValue(ContainerIdProperty, out var container);
+                try
+                {
+                    if (PropVariantToGUID(in container, out var id) == 0 && id != Guid.Empty)
+                        endpoint.ContainerId = id;
+                }
+                finally { PropVariantClear(ref container); }
+            }
+            catch (COMException)
+            {
+                // Container metadata is optional.
+            }
         }
         finally { ReleaseComObject(properties); }
     }
@@ -469,6 +497,9 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
         {
             IsAvailable = endpoint.IsAvailable,
             IsDefaultCommunications = endpoint.Id == defaultCommunicationsDevice,
+            IsDefaultConsole = endpoint.Id == defaultConsoleDevice,
+            NativeState = endpoint.State?.ToString(),
+            ContainerId = endpoint.ContainerId,
             MasterVolume = master,
             MasterMuted = muted
         };
@@ -491,6 +522,9 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
     [DllImport("ole32.dll", ExactSpelling = true)]
     private static extern int PropVariantClear(ref PropVariant value);
+
+    [DllImport("propsys.dll", ExactSpelling = true)]
+    private static extern int PropVariantToGUID(in PropVariant value, out Guid guid);
 
     private void OpenEndpoint(Endpoint endpoint, IDevice device)
     {
@@ -554,10 +588,13 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
             ThrowExceptionForHR(details.GetProcessId(out var pid));
             var system = details.IsSystemSoundsSession() == 0;
+            var identity = WindowsApplicationIdentity.Resolve(pid, system);
+            if (!system && details.GetIconPath(out var iconPath) >= 0 && !string.IsNullOrWhiteSpace(iconPath))
+                identity = identity with { SessionIconPath = iconPath };
             volume.GetMasterVolume(out var initialVolume);
             volume.GetMute(out var initialMute);
             var session = new Session(new SessionKey(endpoint.Id, instanceId), control, volume,
-                WindowsApplicationIdentity.Resolve(pid, system), system);
+                identity, system);
             session.NotifiedVolume = initialVolume;
             session.NotifiedMute = initialMute;
             session.Callback = new SessionNotifications(SignalChange, () => work.Writer.TryWrite(() =>
@@ -565,7 +602,16 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
                 RemoveSession(endpoint, session);
                 SignalChange();
             }), (newVolume, muted, context) =>
-                work.Writer.TryWrite(() => ObserveVolumeNotification(endpoint, session, newVolume, muted, context)));
+                work.Writer.TryWrite(() => ObserveVolumeNotification(endpoint, session, newVolume, muted, context)),
+                path => work.Writer.TryWrite(() =>
+                {
+                    if (!session.IsSystemSounds && endpoint.Sessions.TryGetValue(instanceId, out var current) &&
+                        ReferenceEquals(current, session))
+                    {
+                        session.Identity = session.Identity with { SessionIconPath = path };
+                        SignalChange();
+                    }
+                }));
             ThrowExceptionForHR(control.RegisterAudioSessionNotification(session.Callback));
             endpoint.Sessions.Add(instanceId, session);
             retained = true;
@@ -661,7 +707,9 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
     {
         public string Id { get; } = id;
         public string Name { get; set; } = "Unknown";
-        public bool IsAvailable { get; set; }
+        public Guid? ContainerId { get; set; }
+        public DeviceState? State { get; set; }
+        public bool IsAvailable => State == DeviceState.Active;
         public ISessionManager? Manager { get; set; }
         public IEndpointMasterVolume? MasterVolume { get; set; }
         public EndpointVolumeCallback? MasterCallback { get; set; }
@@ -672,6 +720,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
     private sealed record Session(SessionKey Key, IAudioSessionControl Control, ISessionVolume Volume,
         ApplicationMetadata Identity, bool IsSystemSounds)
     {
+        public ApplicationMetadata Identity { get; set; } = Identity;
         public AudioSessionControl? MeterControl { get; set; }
         public bool MeterUnsupported { get; set; }
         public SessionNotifications? Callback { get; set; }

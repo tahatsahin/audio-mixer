@@ -8,12 +8,12 @@ using AudioMix.Infrastructure.Windows;
 var preferences = new JsonClassificationPreferences(JsonClassificationPreferences.DefaultPath);
 var classification = new SessionClassification(preferences);
 
-if (args is not ["list" or "watch" or "control" or "mix"] &&
+if (args is not ["devices" or "list" or "watch" or "control" or "mix"] &&
     args is not ["classify", _] &&
     args is not ["override", "set", _, _] &&
     args is not ["override", "remove", _])
 {
-    Console.Error.WriteLine("Usage: AudioMix.Diagnostics list|watch|control|mix");
+    Console.Error.WriteLine("Usage: AudioMix.Diagnostics devices|list|watch|control|mix");
     Console.Error.WriteLine("       AudioMix.Diagnostics classify <executable>");
     Console.Error.WriteLine("       AudioMix.Diagnostics override set <executable> <Game|Chat|Media|System|Other>");
     Console.Error.WriteLine("       AudioMix.Diagnostics override remove <executable>");
@@ -64,6 +64,12 @@ try
     await using var engine = new WindowsAudioEngine();
     switch (args[0])
     {
+        case "devices":
+            var snapshot = await engine.GetSnapshotAsync();
+            PrintDevices(snapshot);
+            foreach (var error in snapshot.Errors)
+                Console.Error.WriteLine(error);
+            break;
         case "list":
             await PrintAsync(await engine.GetSnapshotAsync());
             break;
@@ -192,16 +198,7 @@ async Task PrintAsync(AudioSnapshot snapshot)
         Console.Error.WriteLine($"Classification preferences unavailable: {ex.Message}");
     }
 
-    Console.WriteLine($"Playback devices ({snapshot.Devices.Count})");
-    foreach (var device in snapshot.Devices)
-    {
-        var marker = device.IsDefault ? " [default multimedia]" : "";
-        if (device.IsDefaultCommunications) marker += " [default communications]";
-        if (!device.IsAvailable) marker += " [unavailable]";
-        var master = device.MasterVolume is { } level ? $" master={level:P0}" : "";
-        var mute = device.MasterMuted is { } muted ? $" masterMuted={muted}" : "";
-        Console.WriteLine($"  {device.Name}{marker}{master}{mute} [{device.Id}]");
-    }
+    PrintDevices(snapshot);
 
     Console.WriteLine($"Sessions ({snapshot.Sessions.Count})");
     for (var index = 0; index < snapshot.Sessions.Count; index++)
@@ -214,4 +211,21 @@ async Task PrintAsync(AudioSnapshot snapshot)
 
     foreach (var error in snapshot.Errors)
         Console.Error.WriteLine(error);
+}
+
+static void PrintDevices(AudioSnapshot snapshot)
+{
+    var activeCount = PlaybackEndpointChoices.Available(snapshot.Devices).Count();
+    Console.WriteLine($"Playback inventory: {snapshot.Devices.Count} render endpoints, {activeCount} active choices (+ Follow Windows default)");
+    foreach (var device in snapshot.Devices)
+    {
+        var roles = new List<string>();
+        if (device.IsDefaultConsole) roles.Add("Console");
+        if (device.IsDefault) roles.Add("Multimedia");
+        if (device.IsDefaultCommunications) roles.Add("Communications");
+        var master = device.MasterVolume is { } level ? $" master={level:P0}" : "";
+        var mute = device.MasterMuted is { } muted ? $" masterMuted={muted}" : "";
+        Console.WriteLine($"  {device.Name} | id={device.Id} flow=Render state={device.NativeState ?? "Unknown"} " +
+            $"roles={(roles.Count == 0 ? "None" : string.Join(",", roles))} container={device.ContainerId?.ToString() ?? "Unavailable"}{master}{mute}");
+    }
 }

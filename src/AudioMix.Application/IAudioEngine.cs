@@ -6,8 +6,18 @@ public sealed record PlaybackDevice(string Id, string Name, bool IsDefault)
 {
     public bool IsAvailable { get; init; } = true;
     public bool IsDefaultCommunications { get; init; }
+    public bool IsDefaultConsole { get; init; }
+    public string? NativeState { get; init; }
+    public Guid? ContainerId { get; init; }
     public float? MasterVolume { get; init; }
     public bool? MasterMuted { get; init; }
+}
+
+public static class PlaybackEndpointChoices
+{
+    public static IEnumerable<PlaybackDevice> Available(IEnumerable<PlaybackDevice> inventory) =>
+        inventory.Where(device => device.IsAvailable)
+            .DistinctBy(device => device.Id, StringComparer.Ordinal);
 }
 
 public readonly record struct SessionKey(string DeviceId, string InstanceId);

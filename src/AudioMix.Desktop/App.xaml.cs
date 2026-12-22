@@ -61,7 +61,7 @@ public partial class App : System.Windows.Application
         var preferences = new JsonClassificationPreferences(JsonClassificationPreferences.DefaultPath);
         var selection = initial.FollowDefault ? PlaybackSelection.FollowDefault : new PlaybackSelection(initial.PreferredEndpointId);
         var mixer = new AudioMixer(engine, new SessionClassification(preferences), selection, initial.Mixer);
-        var viewModel = new MixerViewModel(engine, mixer, preferences, new ApplicationIcons(), engine,
+        var viewModel = new MixerViewModel(engine, mixer, preferences, new ApplicationIcons(configuration.Log), engine,
             meterOverride ?? initial.MeterRate, engine, configuration);
 
         var window = new MainWindow { DataContext = viewModel };

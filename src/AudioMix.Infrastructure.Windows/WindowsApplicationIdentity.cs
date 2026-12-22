@@ -13,6 +13,8 @@ internal static class WindowsApplicationIdentity
     private const uint QueryLimitedInformation = 0x1000;
     private const int AccessDenied = 5;
     private const int InsufficientBuffer = 122;
+    private static readonly Dictionary<string, (FileVersionInfo? Metadata, long ReadAt)> Versions =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public static ApplicationMetadata Resolve(uint pid, bool isSystemSounds)
     {
@@ -33,16 +35,50 @@ internal static class WindowsApplicationIdentity
             return ApplicationIdentityResolver.Resolve(pid, processName: ReadProcessName(pid),
                 applicationUserModelId: appId, packageFamilyName: family, inaccessible: pathDenied);
 
-        FileVersionInfo? version = null;
-        try { version = FileVersionInfo.GetVersionInfo(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
-        {
-            // The executable path remains useful if the file disappears or metadata is protected.
-        }
+        var version = ReadVersion(path);
 
         return ApplicationIdentityResolver.Resolve(pid, executablePath: path, productName: version?.ProductName,
             fileDescription: version?.FileDescription, originalFilename: version?.OriginalFilename,
-            applicationUserModelId: appId, packageFamilyName: family);
+            applicationUserModelId: appId, packageFamilyName: family) with
+        {
+            MainExecutablePath = FindSteamOwner(path, version)
+        };
+    }
+
+    private static FileVersionInfo? ReadVersion(string path)
+    {
+        lock (Versions)
+        {
+            var now = Environment.TickCount64;
+            if (Versions.TryGetValue(path, out var cached) && now - cached.ReadAt < 60_000)
+                return cached.Metadata;
+            FileVersionInfo? version = null;
+            try { version = FileVersionInfo.GetVersionInfo(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception) { }
+            if (Versions.Count >= 256 && !Versions.ContainsKey(path))
+                Versions.Remove(Versions.MinBy(entry => entry.Value.ReadAt).Key);
+            Versions[path] = (version, now);
+            return version;
+        }
+    }
+
+    private static string? FindSteamOwner(string path, FileVersionInfo? version)
+    {
+        if (!string.Equals(version?.OriginalFilename, "steamwebhelper.exe", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(version?.CompanyName, "Valve Corporation", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        foreach (var suffix in new[] { @"\bin\cef\cef.win64\steamwebhelper.exe", @"\bin\cef\cef.win7x64\steamwebhelper.exe" })
+        {
+            if (!path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var candidate = path[..^suffix.Length] + @"\steam.exe";
+            var owner = ReadVersion(candidate);
+            if (string.Equals(owner?.OriginalFilename, "steam.exe", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(owner?.CompanyName, version!.CompanyName, StringComparison.OrdinalIgnoreCase))
+                return candidate;
+        }
+        return null;
     }
 
     private static string? ReadImagePath(SafeProcessHandle process, out bool accessDenied)

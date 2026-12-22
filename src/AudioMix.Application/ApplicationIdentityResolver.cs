@@ -32,7 +32,7 @@ public static class ApplicationIdentityResolver
 
         var stableId = applicationUserModelId is not null ? "APP:" + applicationUserModelId.ToUpperInvariant()
             : packageFamilyName is not null && key is not null ? $"PACKAGE:{packageFamilyName.ToUpperInvariant()}|{key}"
-            : executablePath is not null ? "PATH:" + executablePath.ToUpperInvariant()
+            : executablePath is not null ? "PATH:" + StableDesktopPath(executablePath).ToUpperInvariant()
             : key is not null ? "EXE:" + key : null;
 
         var kind = inaccessible ? ApplicationIdentityKind.Inaccessible
@@ -41,6 +41,25 @@ public static class ApplicationIdentityResolver
         return new(processId, processName, executableName, executablePath, Clean(productName),
             Clean(fileDescription), Clean(originalFilename), applicationUserModelId, packageFamilyName,
             displayName, stableId, kind);
+    }
+
+    internal static string StableDesktopPath(string path)
+    {
+        var executable = ExecutableNames.FileName(path);
+        var key = ExecutableNames.Normalize(executable);
+        if (key is null || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            return path;
+
+        var directory = path[..^(executable.Length + (path.Length > executable.Length ? 1 : 0))];
+        var versionDirectory = ExecutableNames.FileName(directory);
+        if (directory.Length <= versionDirectory.Length ||
+            !versionDirectory.StartsWith("app-", StringComparison.OrdinalIgnoreCase) ||
+            !Version.TryParse(versionDirectory[4..], out _))
+            return path;
+
+        var root = directory[..^(versionDirectory.Length + 1)];
+        return string.Equals(ExecutableNames.Normalize(ExecutableNames.FileName(root)), key, StringComparison.Ordinal)
+            ? root + "\\" + executable : path;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
