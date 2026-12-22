@@ -44,6 +44,9 @@ Startup entries for another AudioMix location remain in place.
 
 ## Windows verification
 
+Use the [release acceptance checklist](RELEASE_CHECKLIST.md#manual-release-acceptance)
+when qualifying a packaged candidate.
+
 The local installer smoke run used a non-elevated Windows token. It installed 1.0.0, launched the installed
 executable in WPF verification mode, and upgraded it to a local 1.0.1 test
 build. A mixer mutex fixture blocked both upgrade and uninstall. The run

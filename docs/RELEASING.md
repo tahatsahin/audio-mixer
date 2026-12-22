@@ -1,5 +1,8 @@
 # Releasing AudioMix
 
+Use the [release candidate acceptance checklist](RELEASE_CHECKLIST.md) to
+record local results, hosted workflow checks, and clean-machine sign-off.
+
 Before pushing the first public tag, complete the clean Windows 11 x64
 standard-user checks for both package types, review the
 [bundled dependency notices](PACKAGING.md#bundled-license-notices), and
