@@ -8,7 +8,7 @@ The same folder includes the project's MIT license as `AudioMix-LICENSE.txt`.
 
 | Bundled dependency | Files in the application's `licenses/` folder |
 | --- | --- |
-| CommunityToolkit.Mvvm 8.4.0 | `CommunityToolkit.Mvvm-LICENSE.md`, `CommunityToolkit.Mvvm-ThirdPartyNotices.txt` |
+| CommunityToolkit.Mvvm 8.4.2 | `CommunityToolkit.Mvvm-LICENSE.md`, `CommunityToolkit.Mvvm-ThirdPartyNotices.txt` |
 | NAudio 2.2.1 and component packages | `NAudio-LICENSE.txt` |
 | .NET runtime | `Microsoft.NETCore.App-LICENSE.TXT`, `Microsoft.NETCore.App-THIRD-PARTY-NOTICES.TXT` |
 | Windows Desktop runtime | `Microsoft.WindowsDesktop.App-LICENSE` |

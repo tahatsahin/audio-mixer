@@ -14,8 +14,8 @@ separate Windows console project. [Architecture](architecture.md)
 | Dependency | Use |
 | --- | --- |
 | NAudio 2.2.1 and its component packages | Windows Core Audio adapter |
-| CommunityToolkit.Mvvm 8.4.0 | Desktop view models and commands |
-| Microsoft.NET.Test.Sdk 17.14.1, xUnit 2.9.3, xUnit VS runner 3.1.4 | Automated tests |
+| CommunityToolkit.Mvvm 8.4.2 | Desktop view models and commands |
+| Microsoft.NET.Test.Sdk 18.13.0, xUnit 2.9.3, xUnit VS runner 4.0.2 | Automated tests |
 | Windows Core Audio, Shell, USER32 and DWM | Windows audio controls, icon lookup, tray placement and window chrome |
 
 No separate audio driver, hardware-specific SDK or administrator privilege is
