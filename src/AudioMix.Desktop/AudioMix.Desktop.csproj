@@ -15,7 +15,7 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <ProjectReference Include="../AudioMix.Application/AudioMix.Application.csproj" />
     <ProjectReference Include="../AudioMix.Infrastructure.Windows/AudioMix.Infrastructure.Windows.csproj" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" GeneratePathProperty="true" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" GeneratePathProperty="true" />
     <Resource Include="Assets\AudioMix.ico" />
     <None Include="$(PkgCommunityToolkit_Mvvm)/License.md" Condition="'$(PkgCommunityToolkit_Mvvm)' != ''"
           TargetPath="licenses/CommunityToolkit.Mvvm-LICENSE.md" CopyToPublishDirectory="PreserveNewest" />
