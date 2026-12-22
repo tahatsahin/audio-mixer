@@ -26,6 +26,16 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (e.Args is ["--verify-portable-package"])
+        {
+            // Exercise the packaged WPF resources without opening Core Audio or user preferences.
+            using var icon = LoadTrayIcon();
+            var smokeWindow = new MainWindow();
+            smokeWindow.Close();
+            Shutdown(0);
+            return;
+        }
+
         int? meterOverride = null;
         if (e.Args.Length > 0)
         {
@@ -300,8 +310,7 @@ public partial class App : System.Windows.Application
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
         trayMenu.Items.Add("Settings", null, (_, _) => ShowSettings());
         trayMenu.Items.Add("Exit", null, async (_, _) => await ExitAsync());
-        using (var iconStream = GetResourceStream(new Uri("/AudioMix;component/Assets/AudioMix.ico", UriKind.Relative)).Stream)
-            trayIcon = new System.Drawing.Icon(iconStream);
+        trayIcon = LoadTrayIcon();
         tray = new Forms.NotifyIcon
         {
             Icon = trayIcon,
@@ -393,6 +402,12 @@ public partial class App : System.Windows.Application
         configuration.Changed += RefreshHotkeys;
         RefreshHotkeys();
         UpdateMeterVisibility();
+    }
+
+    private static System.Drawing.Icon LoadTrayIcon()
+    {
+        using var stream = GetResourceStream(new Uri("/AudioMix;component/Assets/AudioMix.ico", UriKind.Relative)).Stream;
+        return new System.Drawing.Icon(stream);
     }
 
     private static void RestoreWindow(Window window, WindowPlacement? placement)

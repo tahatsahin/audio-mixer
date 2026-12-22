@@ -12,5 +12,5 @@ First public release candidate.
   monitoring of one playback endpoint.
 - Persistent mixer settings and explicit exit behavior, including preservation
   of the most recent external Windows session edit during shutdown.
-- Stable Windows x64 and ARM64 package naming, executable metadata, and
-  per-architecture self-contained ZIP builds.
+- Reproducible Windows x64 portable ZIP packaging and verified executable
+  metadata.

@@ -38,6 +38,42 @@ The executable is `src/AudioMix.Desktop/bin/Release/net10.0-windows/AudioMix.exe
 This ordinary build uses the installed .NET 10 **Windows Desktop Runtime**.
 Use the [packaging guide](PACKAGING.md) to create a self-contained download.
 
+## GitHub Actions CI
+
+The [CI workflow](../.github/workflows/ci.yml) runs on pushes to `main`,
+pull requests targeting `main`, and manual dispatch. The repository currently
+tracks `origin/master`. Before relying on automatic checks, create or rename
+the release branch to `main` and set it as the default in GitHub. Manual
+dispatch becomes available once the workflow is on the default branch.
+
+**Windows Release build and tests** is the required check to select after
+the first successful run. Configure a branch protection rule or ruleset for
+`main` that requires pull requests, a passing check, and up-to-date branches
+before merging. Disable force pushes and deletion. These are recommended
+repository settings. [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+
+The Windows runner reads `global.json`, caches NuGet packages and restores
+the solution on every run. It builds Release once and tests that output.
+To reproduce those steps locally:
+
+```powershell
+dotnet --info
+dotnet restore AudioMix.slnx
+dotnet build AudioMix.slnx -c Release --no-restore
+dotnet test AudioMix.slnx -c Release --no-build --no-restore --results-directory artifacts/ci/results --logger "trx;LogFilePrefix=AudioMix"
+```
+
+The workflow summary shows test counts. Download the `windows-ci-results`
+artifact for TRX results and the SDK, restore, build, and test logs generated
+before a failure. For SDK or restore failures, compare `dotnet-info.log` with
+`global.json` and check NuGet feed access. For build failures, inspect
+`build.log` before rerunning tests. For test failures, inspect the TRX and
+`test.log`; run the failed case locally with `dotnet test --filter` if needed.
+
+The xUnit project tests Core and Application using fake audio adapters.
+Windows Core Audio device behavior, tray input, hardware playback, and
+installer behavior still require the [manual Windows checklist](TESTING.md).
+
 ## Versioning
 
 `Directory.Build.props` contains the default Semantic Version, **1.0.0**.
