@@ -13,10 +13,25 @@ $portableNotices = @(
 )
 
 function Get-PackageNumericVersion([string] $Version) {
-    if ($Version -cnotmatch '^(?<Base>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-dev\.[1-9][0-9]*\.[1-9][0-9]*)?\z') {
-        throw 'Use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-dev.RUN.ATTEMPT.'
+    if ($Version -cnotmatch '^(?<Base>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-(?:(?:alpha|beta|rc)(?:\.(?:0|[1-9][0-9]*))?|dev\.[1-9][0-9]*\.[1-9][0-9]*))?\z') {
+        throw 'Use MAJOR.MINOR.PATCH, an alpha, beta, or rc prerelease, or a development version.'
     }
-    $Matches.Base
+    $baseVersion = $Matches.Base
+    foreach ($component in $baseVersion.Split('.')) {
+        if ($component.Length -gt 5 -or [int]$component -gt 65534) {
+            throw 'Windows assembly version components must be between 0 and 65534.'
+        }
+    }
+    $baseVersion
+}
+
+function Get-ReleaseVersion([string] $Tag) {
+    if (-not $Tag.StartsWith('v', [StringComparison]::Ordinal) -or $Tag -cmatch '-dev\.') {
+        throw "Unsupported release tag: $Tag"
+    }
+    $version = $Tag.Substring(1)
+    [void](Get-PackageNumericVersion $version)
+    $version
 }
 
 function Get-PortableArchiveName([string] $Version) {

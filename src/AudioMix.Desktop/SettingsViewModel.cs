@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
@@ -145,7 +146,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<int> MeterRates => mixer.MeterRates;
     public int MeterRate { get => mixer.MeterRefreshRate; set => mixer.MeterRefreshRate = value; }
     public string DiagnosticText => string.Join(Environment.NewLine,
-        $"AudioMix {typeof(App).Assembly.GetName().Version?.ToString(3)}",
+        $"AudioMix {typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]}",
         $"Audio engine: {mixer.EngineStatus}",
         $"Active sessions on monitored endpoint: {mixer.ActiveSessionCount}",
         $"Monitored playback: {mixer.OutputDevice}",

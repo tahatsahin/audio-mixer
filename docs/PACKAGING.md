@@ -1,5 +1,23 @@
 # Packaging AudioMix
 
+## Bundled license notices
+
+The portable ZIP and installer carry the same self-contained application
+payload. Keep the following upstream notices in both distributions.
+
+| Bundled dependency | Files in the application's `licenses/` folder |
+| --- | --- |
+| CommunityToolkit.Mvvm 8.4.0 | `CommunityToolkit.Mvvm-LICENSE.md`, `CommunityToolkit.Mvvm-ThirdPartyNotices.txt` |
+| NAudio 2.2.1 and component packages | `NAudio-LICENSE.txt` |
+| .NET runtime | `Microsoft.NETCore.App-LICENSE.TXT`, `Microsoft.NETCore.App-THIRD-PARTY-NOTICES.TXT` |
+| Windows Desktop runtime | `Microsoft.WindowsDesktop.App-LICENSE` |
+
+Retain the upstream copyright and license text and the included third-party
+notices. The portable verifier requires these files and Inno Setup installs
+the verified publish payload. Review the notice inventory when runtime or
+package versions change. The Inno Setup compiler is a build tool whose use
+is governed by its own terms. [Inno Setup downloads and licensing](https://jrsoftware.org/isdl.php)
+
 ## Windows targets
 
 | Target | Release qualification |

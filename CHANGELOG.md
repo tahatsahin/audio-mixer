@@ -12,5 +12,6 @@ First public release candidate.
   monitoring of one playback endpoint.
 - Persistent mixer settings and explicit exit behavior, including preservation
   of the most recent external Windows session edit during shutdown.
-- Reproducible Windows x64 portable ZIP packaging and verified executable
-  metadata.
+- Windows 11 x64 self-contained installer and portable ZIP with SHA-256
+  checksums. The installer supports per-user installation and upgrades.
+- Configurable global shortcuts for common mixer controls.

@@ -74,6 +74,11 @@ The xUnit project tests Core and Application using fake audio adapters.
 Windows Core Audio device behavior, tray input, hardware playback, and
 installer behavior still require the [manual Windows checklist](TESTING.md).
 
+Dependabot checks NuGet packages and GitHub Actions weekly. Review each
+dependency update with the Release build and test commands above. For
+runtime dependency updates, also validate the portable and installer
+payloads against the [bundled notice inventory](PACKAGING.md#bundled-license-notices).
+
 ## Versioning
 
 `Directory.Build.props` contains the default Semantic Version, **1.0.0**.

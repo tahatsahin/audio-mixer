@@ -1,47 +1,66 @@
-﻿# AudioMix
+# AudioMix
 
-AudioMix is a hardware-independent Windows desktop mixer for automatic audio
-session discovery, application classification, per-app and category volume, and
-Game/Chat balance.
+AudioMix is a Windows desktop mixer for controlling playback by application, grouping apps into categories, and balancing game audio against voice chat.
 
-AudioMix provides a WPF desktop mixer for Windows playback sessions,
-application and category volume and mute, and Game/Chat balance.
-Category reassignments persist as classification overrides.
+[![CI status](https://github.com/tahatsahin/audio-mixer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tahatsahin/audio-mixer/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/tahatsahin/audio-mixer?label=latest%20release)](https://github.com/tahatsahin/audio-mixer/releases)
+![Supported platform](https://img.shields.io/badge/Windows%2011-x64-0078D4)
 
-## Build and verify
+## Full Mixer
 
-Use Windows with the .NET 10 SDK and access to NuGet.org for package restore.
-From the repository root, run:
+![AudioMix Full Mixer showing five category faders, application controls, and ChatMix](docs/images/full-mixer.png)
+
+AudioMix discovers Windows playback sessions and groups them into Game, Chat, Media, System, and Other. Adjust an app or category's volume and mute independently. Use an app's context menu to change its category or return to automatic classification. The device master controls the monitored playback endpoint independently of the session controls.
+
+## Quick Mixer
+
+![AudioMix tray Quick Mixer showing master volume, ChatMix, and five category controls](docs/images/quick-mixer.png)
+
+Left-click the tray icon to open the Full Mixer. Right-click it to toggle the Quick Mixer, and press Escape or click outside to dismiss it. The Quick Mixer shares the Full Mixer's state. Its **Exit AudioMix** button explicitly exits the application. You can opt into a traditional right-click menu in Settings. Both screenshots use sample audio session data.
+
+## Download and install
+
+Use [GitHub Releases](https://github.com/tahatsahin/audio-mixer/releases) for official downloads when available. The supported package target is **Windows 11 x64**. Both downloads include the .NET Desktop Runtime and run under normal Windows policies without administrator privileges.
+
+- **Installer** — Run `AudioMix-Setup-<version>-win-x64.exe` and follow the wizard. Setup installs for the current user and adds a Start menu shortcut.
+- **Portable ZIP** — Extract the entire `AudioMix-Portable-<version>-win-x64.zip` to a user-writable folder and launch `AudioMix.exe`. Settings and logs still live in your local AppData directory.
+
+See the [installation guide](docs/INSTALLATION.md) for upgrades, uninstall, and SmartScreen information. [Verify the SHA-256 checksums](docs/RELEASING.md#verify-downloads) before running downloaded files.
+
+## Using ChatMix
+
+Assign your game to **Game** and your voice app to **Chat**. Move the balance left to favor Chat or right to favor Game. **Center** returns to 50/50.
+
+| Slider position | Chat gain | Game gain |
+| --- | ---: | ---: |
+| Full Chat | 100% | 0% |
+| Center (50/50) | 100% | 100% |
+| Full Game | 0% | 100% |
+
+Gain changes linearly between these positions. The balance percentages describe slider position. The gain figures describe attenuation applied on top of the configured mixer levels. Media, System, and Other are unaffected.
+
+## Scope and limitations
+
+- AudioMix monitors one playback endpoint at a time. Select an active endpoint or follow the Windows playback default. Selection leaves Windows defaults and app routing untouched.
+- Apps appear as Windows exposes their sessions on the monitored endpoint. Some processes provide limited metadata and may appear with fallback names or icons.
+- The meters show session activity. Category meters show the maximum session peak in each category, not a separately mixed audio bus.
+- AudioMix uses Windows Core Audio session and endpoint controls. It has no virtual audio driver, equalizer, audio capture, or audio routing.
+
+## Build from source
+
+On Windows, install the .NET 10 SDK selected by `global.json` and run these commands from the repository root.
 
 ```powershell
-dotnet --version
-dotnet sln AudioMix.slnx list
-dotnet build AudioMix.slnx
-dotnet test AudioMix.slnx --no-build
-dotnet run --project src/AudioMix.Desktop --no-build
+dotnet restore AudioMix.slnx
+dotnet build AudioMix.slnx -c Release --no-restore
+dotnet test AudioMix.slnx -c Release --no-build
+dotnet run --project src/AudioMix.Desktop -c Release --no-build
 ```
 
-Check that the SDK is .NET 10, all six projects are listed, and the build
-reports zero warnings and errors. The xUnit suite checks session-volume bounds,
-classification, preference persistence, and mixing.
+See the [build guide](docs/BUILD.md), [packaging guide](docs/PACKAGING.md), and [manual test checklist](docs/TESTING.md).
 
-See [Release builds](docs/BUILD.md), [packaging and supported platforms](docs/PACKAGING.md),
-and the [public release checklist](docs/RELEASING.md).
+## Contributing and license
 
-See the [architecture decisions](docs/architecture.md) and
-[development roadmap](docs/ROADMAP.md). See the [implementation audit](docs/AUDIT.md)
-for confirmed gaps and verification status. Follow the [diagnostics verification
-guide](docs/windows-audio-verification.md) to check live Windows audio. See the
-[classification guide](docs/classification.md) for rule and override commands
-and the [mixing guide](docs/mixing.md) to verify the mixer. The
-[desktop guide](docs/desktop.md) covers the WPF controls and manual checks.
-See [playback devices](docs/playback-devices.md) for monitored endpoint
-selection, physical master controls, and recovery checks.
-See [activity meters](docs/activity-meters.md) for the sampling rate and
-performance checks.
-See [Settings](docs/settings.md) for per-user persistence, startup and tray
-behavior, diagnostics, and manual checks.
-See [tray controls and global shortcuts](docs/hotkeys-and-tray.md) to
-configure keyboard controls and ChatMix feedback.
-See the [performance and stability audit](docs/PERFORMANCE.md) for measured
-Windows adapter results and desktop profiling steps.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Use [SECURITY.md](SECURITY.md) for vulnerability reports. See the [changelog](CHANGELOG.md) for release changes.
+
+A project license has yet to be selected. Bundled dependencies carry their own [license and attribution notices](docs/PACKAGING.md#bundled-license-notices).
