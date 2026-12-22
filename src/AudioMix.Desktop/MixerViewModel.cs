@@ -123,16 +123,17 @@ internal sealed partial class MixerViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ChatBalancePercent))]
     [NotifyPropertyChangedFor(nameof(GameBalancePercent))]
+    [NotifyPropertyChangedFor(nameof(ChatGainPercent))]
+    [NotifyPropertyChangedFor(nameof(GameGainPercent))]
     private double balance = 50;
-
-    [ObservableProperty]
-    private int chatGainPercent = 100;
-
-    [ObservableProperty]
-    private int gameGainPercent = 100;
 
     public int GameBalancePercent => (int)Math.Round(Balance);
     public int ChatBalancePercent => 100 - GameBalancePercent;
+    public int ChatGainPercent => GainPercent(ApplicationCategory.Chat);
+    public int GameGainPercent => GainPercent(ApplicationCategory.Game);
+
+    private int GainPercent(ApplicationCategory category) =>
+        (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(category, ToLevel(Balance)));
 
     [RelayCommand]
     private void ResetBalance() => Balance = 50;
@@ -421,8 +422,6 @@ internal sealed partial class MixerViewModel(
             ApplyEndpoints(snapshot);
             if (!IsPending(this, nameof(Balance)))
                 Balance = snapshot.Balance.Value * 100d;
-            ChatGainPercent = (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(ApplicationCategory.Chat, snapshot.Balance));
-            GameGainPercent = (int)Math.Round(100 * MixingPolicy.GetChatMixMultiplier(ApplicationCategory.Game, snapshot.Balance));
 
             var groups = snapshot.Sessions.GroupBy(session => session.ApplicationId).ToArray();
             ApplicationCount = groups.Length;

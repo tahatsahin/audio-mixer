@@ -1,0 +1,16 @@
+# AudioMix changelog
+
+## 1.0.0
+
+First public release candidate.
+
+- Windows playback session discovery, friendly application names and icons,
+  built-in categories, and persistent classification overrides.
+- Individual application and category volume and mute, with independent
+  Game/Chat balance and endpoint master controls.
+- Full Mixer, tray Quick Mixer, native activity indicators, and configurable
+  monitoring of one playback endpoint.
+- Persistent mixer settings and explicit exit behavior, including preservation
+  of the most recent external Windows session edit during shutdown.
+- Stable Windows x64 and ARM64 package naming, executable metadata, and
+  per-architecture self-contained ZIP builds.

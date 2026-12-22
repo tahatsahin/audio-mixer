@@ -17,18 +17,21 @@ public partial class QuickMixerWindow : Window
     private DispatcherOperation? layout;
     private bool placing;
     private bool closing;
+    private bool dismissing;
 
     public QuickMixerWindow() => InitializeComponent();
 
     internal event Action? FullMixerRequested;
     internal event Action? SettingsRequested;
     internal event Action? ExitRequested;
+    internal event Action? Dismissed;
     internal event Action<HotkeyAction>? TrayAudioActionRequested;
     internal Drawing.Point? RightPressAtDeactivation { get; private set; }
 
     internal void ShowNear(Drawing.Point pointer)
     {
         anchor = pointer;
+        RightPressAtDeactivation = null;
         var monitor = Forms.Screen.FromPoint(pointer);
         var work = monitor.WorkingArea;
         Opacity = 0;
@@ -50,12 +53,12 @@ public partial class QuickMixerWindow : Window
     protected override void OnDeactivated(EventArgs e)
     {
         base.OnDeactivated(e);
-        if (placing || closing)
+        if (placing || closing || dismissing || !IsVisible)
             return;
 
         if ((Forms.Control.MouseButtons & Forms.MouseButtons.Right) != 0)
             RightPressAtDeactivation = Forms.Cursor.Position;
-        Close();
+        Dismiss();
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -64,7 +67,7 @@ public partial class QuickMixerWindow : Window
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            Close();
+            Dismiss();
         }
     }
 
@@ -87,9 +90,26 @@ public partial class QuickMixerWindow : Window
         base.OnClosing(e);
     }
 
+    internal void Dismiss()
+    {
+        if (closing || dismissing || !IsVisible)
+            return;
+
+        dismissing = true;
+        try
+        {
+            layout?.Abort();
+            Hide();
+            OverflowToggle.IsChecked = false;
+            DataContext = null;
+        }
+        finally { dismissing = false; }
+        Dismissed?.Invoke();
+    }
+
     private void QueuePlacement()
     {
-        if (!IsVisible || closing || placing || layout is { Status: DispatcherOperationStatus.Pending })
+        if (!IsVisible || closing || dismissing || placing || layout is { Status: DispatcherOperationStatus.Pending })
             return;
         layout = Dispatcher.InvokeAsync(Place, DispatcherPriority.Loaded);
     }
@@ -150,19 +170,19 @@ public partial class QuickMixerWindow : Window
 
     private void OpenMixer(object sender, RoutedEventArgs e)
     {
-        Close();
+        Dismiss();
         FullMixerRequested?.Invoke();
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e)
     {
-        Close();
+        Dismiss();
         SettingsRequested?.Invoke();
     }
 
     private void ExitMixer(object sender, RoutedEventArgs e)
     {
-        Close();
+        Dismiss();
         ExitRequested?.Invoke();
     }
 

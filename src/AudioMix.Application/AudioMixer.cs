@@ -111,16 +111,18 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
                 .GroupBy(MixApplicationId.FromSession))
                 ObserveApplication(group.Key, group);
 
-            // A Windows edit can be visible in readback before its notification.
+            // Readback can expose an edit before its notification. Edits already
+            // visible in a notification retain the revision order applied above.
             foreach (var session in snapshot.Sessions)
             {
                 if (!restoreStates.TryGetValue(session.Key, out var state))
                     continue;
 
                 var application = applications[MixApplicationId.FromSession(session)];
-                if (state.WrittenVolume is { } volume && Math.Abs(volume - session.Volume) > VolumeTolerance)
+                if (state.WrittenVolume is { } volume && Math.Abs(volume - session.Volume) > VolumeTolerance &&
+                    !state.HasCurrentVolumeEdit(session))
                     application.Controls = application.Controls with { Volume = new MixLevel(session.Volume) };
-                if (state.WrittenMute is { } muted && muted != session.IsMuted)
+                if (state.WrittenMute is { } muted && muted != session.IsMuted && !state.HasCurrentMuteEdit(session))
                     application.Controls = application.Controls with { IsMuted = session.IsMuted };
             }
 
@@ -392,15 +394,27 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
         public float? WrittenVolume { get; set; }
         public bool? WrittenMute { get; set; }
 
+        public bool HasCurrentVolumeEdit(PlaybackSession session) =>
+            session.ExternalVolume is { } volume && volume.Revision > volumeRevision &&
+            Math.Abs(volume.Value - session.Volume) <= VolumeTolerance;
+
+        public bool HasCurrentMuteEdit(PlaybackSession session) =>
+            session.ExternalMute is { } mute && mute.Revision > muteRevision && mute.Value == session.IsMuted;
+
         public void Observe(PlaybackSession session)
         {
             if (session.ExternalVolume is { } volume && volume.Revision > volumeRevision)
             {
+                if (WrittenVolume is { } written && Math.Abs(written - session.Volume) > VolumeTolerance &&
+                    HasCurrentVolumeEdit(session))
+                    WrittenVolume = null;
                 OriginalVolume = volume.Value;
                 volumeRevision = volume.Revision;
             }
             if (session.ExternalMute is { } mute && mute.Revision > muteRevision)
             {
+                if (WrittenMute is { } written && written != session.IsMuted && HasCurrentMuteEdit(session))
+                    WrittenMute = null;
                 OriginalMuted = mute.Value;
                 muteRevision = mute.Revision;
             }

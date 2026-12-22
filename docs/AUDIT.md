@@ -1,5 +1,26 @@
 # AudioMix implementation audit
 
+## Final stability, usability and performance audit
+
+This pass began at `bcba02d` and inspected the tray handlers, both mixer
+windows, the shared slider, the Windows Core Audio adapter, and the settings
+store. See [Testing](TESTING.md) for verification status and [Performance](PERFORMANCE.md)
+for the measured results. The Phase 4 findings below are historical.
+
+| Area | Finding and disposition |
+| --- | --- |
+| Shutdown and Windows edits | **High, reproduced and fixed.** Exit first applied revision ordering, then could replace the winning application base volume with an older session's readback. A regression test reproduced the older value being persisted. Known notifications now retain revision order. A physical readback that does not match a newly delivered edit still protects an intervening Windows change. Coverage includes reversed session enumeration and all three exit policies. |
+| Endpoint recovery | **Medium, fixed by inspection.** An enumeration error could leave the registered device enumerator treated as ready. The next request now retries an unsuccessful inventory refresh. Console, multimedia and communications role changes all invalidate diagnostic metadata. The Windows default selection still follows the multimedia role. |
+| ChatMix readouts | **Low, fixed by inspection.** Gain readouts were based on the last completed audio snapshot while the two balance percentages used the current slider value. Both readouts now derive from the same bound value and existing mixing policy. |
+| Exit confirmation and settings | **Low, fixed by inspection.** Nested UI messages could enter exit confirmation again. The desktop now permits one confirmation at a time and rechecks shutdown state afterward. Window placement still uses debounced persistence. Moving and resizing the window now skip general settings notifications. |
+| Slider interaction | WPF handles keyboard and ordinary thumb drags. Track presses capture the slider and use the native range, direction and tick behavior. The template retains expanded transparent hit targets. Wheel input accumulates sub-detent deltas and releases when the pointer leaves. Physical mixed-DPI coverage remains open. |
+| Tray and Quick Mixer | **Medium, measured.** Repeated creation of new popup windows produced rising process handle counts and heavy allocation. AudioMix now uses one lazily created popup, hides it and detaches mixer bindings on dismissal, and releases its HWND at exit. One notification icon still selects the native menu or the popup. The inline overflow stays in the popup HWND. Explorer overflow, auto-hide, and the real-app shutdown path still require manual coverage. |
+| Shared state and worker ownership | The desktop composition root creates one engine after acquiring the session lease. The popup binds to the same view model and holds no audio engine, session subscriptions, persistence service, or meter timer of its own. Audio monitoring continues when the Full Mixer is hidden. |
+| COM, icons and native cleanup | One MTA worker owns endpoint and session registration and release. Session callbacks use a retained pointer around queued delivery. NAudio's meter wrapper shares the session interface and has no callback registered by AudioMix. Icon extraction uses bounded caches and two workers, freezes WPF images, and releases HICONs, PIDLs, and shortcut COM references. [NAudio 2.2.1 session wrapper](https://raw.githubusercontent.com/naudio/NAudio/v2.2.1/NAudio.Wasapi/CoreAudioApi/AudioSessionControl.cs) |
+| Remaining verification | Core Audio service restarts, unplug/reconnect, sleep and resume, Windows Volume Mixer interaction with real playback, long gaming sessions, sustained callback storms, and icon-cache endurance remain manual. |
+
+## Phase 4 baseline audit
+
 The audit inspected the source and xUnit suite at the Phase 4 baseline
 (`59f8db9`) and verified the audit changes separately. The desktop currently
 mixes existing Windows playback sessions through the application and Windows

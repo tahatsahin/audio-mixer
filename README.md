@@ -25,6 +25,9 @@ Check that the SDK is .NET 10, all six projects are listed, and the build
 reports zero warnings and errors. The xUnit suite checks session-volume bounds,
 classification, preference persistence, and mixing.
 
+See [Release builds](docs/BUILD.md), [packaging and supported platforms](docs/PACKAGING.md),
+and the [public release checklist](docs/RELEASING.md).
+
 See the [architecture decisions](docs/architecture.md) and
 [development roadmap](docs/ROADMAP.md). See the [implementation audit](docs/AUDIT.md)
 for confirmed gaps and verification status. Follow the [diagnostics verification

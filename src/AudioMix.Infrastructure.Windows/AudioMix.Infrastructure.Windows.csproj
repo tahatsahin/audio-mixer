@@ -5,6 +5,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../AudioMix.Application/AudioMix.Application.csproj" />
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio" Version="2.2.1" GeneratePathProperty="true" />
+    <None Include="$(PkgNAudio)/license.txt" Condition="'$(PkgNAudio)' != ''"
+          TargetPath="licenses/NAudio-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

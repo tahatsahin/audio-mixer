@@ -3,6 +3,11 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>AudioMix</AssemblyName>
+    <RootNamespace>AudioMix.Desktop</RootNamespace>
+    <AssemblyTitle>AudioMix desktop audio mixer</AssemblyTitle>
+    <Description>Windows audio mixer with per-application and category controls and Game/Chat balance.</Description>
+    <ApplicationIcon>Assets\AudioMix.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
@@ -10,6 +15,11 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <ProjectReference Include="../AudioMix.Application/AudioMix.Application.csproj" />
     <ProjectReference Include="../AudioMix.Infrastructure.Windows/AudioMix.Infrastructure.Windows.csproj" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" GeneratePathProperty="true" />
+    <Resource Include="Assets\AudioMix.ico" />
+    <None Include="$(PkgCommunityToolkit_Mvvm)/License.md" Condition="'$(PkgCommunityToolkit_Mvvm)' != ''"
+          TargetPath="licenses/CommunityToolkit.Mvvm-LICENSE.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgCommunityToolkit_Mvvm)/ThirdPartyNotices.txt" Condition="'$(PkgCommunityToolkit_Mvvm)' != ''"
+          TargetPath="licenses/CommunityToolkit.Mvvm-ThirdPartyNotices.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

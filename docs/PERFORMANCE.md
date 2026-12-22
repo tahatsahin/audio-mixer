@@ -1,6 +1,47 @@
 # Performance and stability audit
 
-## Measurement methodology
+## Final audit measurements
+
+A Release WPF probe used the production Quick Mixer window with simulated
+controls and one read-only production Core Audio engine. The run did not
+start the full desktop host, change live controls, enable the visual meter
+timer, or change user configuration. Windows build 26300 reported 12 logical
+processors, 15 render endpoints, three active endpoints, seven audio sessions,
+and a 1920 × 1032 pixel work area.
+
+Each run warmed the popup with 10 cycles. It then measured idle, two batches
+of 50 open and dismiss operations, and a 10-second idle interval after
+forced managed collection. Each cycle waited about 35 ms with the popup
+shown and 25 ms after dismissal. CPU is process CPU time per wall-clock
+interval as a percentage of one logical core. Memory and handle counts are
+end samples. GDI and USER counts come from `GetGuiResources`. [Windows API documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getguiresources)
+
+| Test interval | Wall time (s), before / after | CPU %, before / after | Private MiB, before / after | Handles, before / after | GDI / USER, before → after | Managed allocated MiB, before / after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Idle after warm-up | 10.01 / 10.01 | 15.766 / 14.045 | 79.86 / 84.85 | 692 / 679 | 19/26 → 20/29 | 0.05 / 0.05 |
+| First 50 cycles | 6.06 / 4.59 | 87.356 / 68.744 | 97.66 / 90.70 | 798 / 683 | 19/29 → 20/32 | 95.91 / 61.22 |
+| Idle between batches | 10.01 / 10.00 | 6.086 / 2.031 | 87.87 / 91.16 | 795 / 680 | 19/27 → 20/30 | 0.01 / <0.01 |
+| Second 50 cycles | 5.91 / 4.34 | 57.342 / 33.097 | 104.57 / 92.40 | 896 / 683 | 19/29 → 20/32 | 96.45 / 61.45 |
+| Idle after forced collection | 10.00 / 10.00 | 0.000 / 0.000 | 93.63 / 92.61 | 893 / 680 | 19/27 → 20/30 | 0.02 / 0.01 |
+
+Before reuse, the two 50-cycle batches ended at 798 and 896 total process
+handles. Every popup HWND was disposed, and zero of 110 popup window objects
+survived forced collection. This establishes process handle growth under the
+churn test. The individual handle types responsible for that growth were not
+identified. After reuse, both batches ended at 683 handles. Dismissal hid the
+same HWND and cleared its data context on every cycle. The final close
+released the HWND. The reuse run had one additional GDI object at the
+sampled endpoints. Working sets after the final idle interval were
+169.96 MiB before reuse and 158.64 MiB after reuse.
+
+The read-only native meter test processed 250 batches and returned 1,250
+scoped readings in about 10 seconds per run. It used 1.560% of one logical
+core before reuse and 0.468% afterward. This native sampling path is
+shared by both runs. These figures describe a diagnostic load with simulated
+popup controls. The 0.000% settled sample means no sampled CPU-counter
+advance. Full desktop idle CPU and in-game impact remain unverified.
+
+## Earlier adapter-only measurement methodology
 
 The audit inspected the desktop, Application mixer and settings services,
 and Windows adapter. A separate .NET Release console probe instantiated
@@ -23,7 +64,7 @@ It did not change what audio was playing. Short CPU intervals have timer,
 scheduling and JIT noise. A reported 0.000% means the sampled CPU counter
 did not advance in that interval.
 
-## Measured results
+## Earlier adapter-only results
 
 | Adapter run | Window (s) | CPU (% of one core) | Working set / private (MiB) | Handles | GDI / USER | Managed bytes allocated | Batches / returned samples | Batch p95 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

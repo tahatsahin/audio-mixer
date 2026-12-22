@@ -19,7 +19,7 @@ internal sealed class EndpointNotifications(Action changed, Action<string> disco
 
     public void OnDefaultDeviceChanged(DataFlow flow, Role role, string id)
     {
-        if (flow == DataFlow.Render && role is Role.Multimedia or Role.Communications)
+        if (flow == DataFlow.Render && role is Role.Console or Role.Multimedia or Role.Communications)
             changed();
     }
 

@@ -31,6 +31,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
     private string? defaultCommunicationsDevice;
     private string? defaultConsoleDevice;
     private int topologyQueued;
+    private bool endpointInventoryCurrent;
     private long externalRevision;
 
     public WindowsAudioEngine()
@@ -276,6 +277,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
     private void ResetDevices()
     {
+        endpointInventoryCurrent = false;
         if (devices is not null)
         {
             try { devices.UnregisterEndpointNotificationCallback(notifications); }
@@ -292,7 +294,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
     private bool EnsureStarted()
     {
         if (devices is not null)
-            return true;
+            return endpointInventoryCurrent || RefreshEndpoints();
 
         var enumerator = (IDeviceEnumerator)Activator.CreateInstance(
             Type.GetTypeFromCLSID(DeviceEnumeratorClass, throwOnError: true)!)!;
@@ -358,6 +360,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
 
     private bool RefreshEndpoints()
     {
+        endpointInventoryCurrent = false;
         if (devices is null)
             return false;
 
@@ -440,6 +443,7 @@ public sealed class WindowsAudioEngine : IAudioEngine, IAudioMeterSource, IPlayb
             CloseEndpoint(endpoints[id]);
             endpoints.Remove(id);
         }
+        endpointInventoryCurrent = true;
         return true;
     }
 

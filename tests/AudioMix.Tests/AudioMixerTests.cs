@@ -59,6 +59,28 @@ public sealed class AudioMixerTests
             snapshot.Mixer.Applications[@"PATH:D:\APPS\DISCORD\APP-1.0.99\DISCORD.EXE"]);
     }
 
+    [Theory]
+    [InlineData(MixerExitBehavior.RemoveMixEffects, false)]
+    [InlineData(MixerExitBehavior.RemoveMixEffects, true)]
+    [InlineData(MixerExitBehavior.RestoreOriginal, false)]
+    [InlineData(MixerExitBehavior.LeaveOutput, false)]
+    public async Task ExitKeepsTheNewestWindowsVolumeEditAcrossSessions(MixerExitBehavior behavior, bool reverse)
+    {
+        var first = CreateSession("discord.exe", "first", 0.8f);
+        var second = CreateSession("discord.exe", "second", 0.8f);
+        var engine = reverse ? new FakeEngine(second, first) : new FakeEngine(first, second);
+        using var mixer = CreateMixer(engine);
+        await mixer.SetCategoryAsync(ApplicationCategory.Chat, new MixLevel(0.5f));
+
+        engine.ExternalVolume(second.Key, 0.3f);
+        engine.ExternalVolume(first.Key, 0.6f);
+
+        var saved = await mixer.FinishAsync(behavior);
+        Assert.Equal(0.6f, saved.Applications["EXE:DISCORD.EXE"].Volume);
+        Assert.Equal(0.6f, engine.Sessions[first.Key].Volume);
+        Assert.Equal(0.3f, engine.Sessions[second.Key].Volume);
+    }
+
     [Fact]
     public async Task RestoreOriginalDoesNotOverwriteAChangeWaitingForItsWindowsNotification()
     {

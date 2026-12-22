@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
     private EventWaitHandle? activateEvent;
     private RegisteredWaitHandle? activationWait;
     private Forms.NotifyIcon? tray;
+    private System.Drawing.Icon? trayIcon;
     private Forms.ContextMenuStrip? trayMenu;
     private WindowsHotkeys? hotkeys;
 
@@ -68,6 +69,7 @@ public partial class App : System.Windows.Application
         RestoreWindow(window, initial.Window);
         var maximized = initial.Window?.Maximized == true;
         var exiting = false;
+        var confirmingExit = false;
         var canClose = false;
         SettingsWindow? settingsWindow = null;
         QuickMixerWindow? quickMixer = null;
@@ -112,10 +114,7 @@ public partial class App : System.Windows.Application
                 maximized = window.WindowState == WindowState.Maximized;
             var bounds = window.RestoreBounds;
             if (!bounds.IsEmpty && bounds.Width >= window.MinWidth && bounds.Height >= window.MinHeight)
-                configuration.Change(s => s with
-                {
-                    Window = new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, maximized)
-                });
+                configuration.UpdateWindow(new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, maximized));
         }
 
         void UpdateMeterVisibility() =>
@@ -125,7 +124,7 @@ public partial class App : System.Windows.Application
         {
             if (exiting)
                 return;
-            quickMixer?.Close();
+            quickMixer?.Dismiss();
             window.Show();
             if (window.WindowState == WindowState.Minimized)
                 window.WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
@@ -195,16 +194,24 @@ public partial class App : System.Windows.Application
 
         async Task ExitAsync(bool windowsEnding = false)
         {
-            if (exiting)
+            if (exiting || (!windowsEnding && confirmingExit))
                 return;
-            quickMixer?.Close();
-            if (!windowsEnding && configuration.Value.ConfirmExit &&
-                MessageBox.Show("Exit AudioMix?", "AudioMix", MessageBoxButton.YesNo, MessageBoxImage.Question)
-                    != MessageBoxResult.Yes)
-                return;
+            quickMixer?.Dismiss();
+            if (!windowsEnding && configuration.Value.ConfirmExit)
+            {
+                confirmingExit = true;
+                try
+                {
+                    if (MessageBox.Show("Exit AudioMix?", "AudioMix", MessageBoxButton.YesNo, MessageBoxImage.Question)
+                        != MessageBoxResult.Yes || exiting)
+                        return;
+                }
+                finally { confirmingExit = false; }
+            }
 
             exiting = true;
             shortcutFeedback.Stop();
+            quickMixer?.Close();
             configuration.Changed -= RefreshHotkeys;
             configuration.Changed -= RefreshTrayMenu;
             hotkeys?.Dispose();
@@ -293,9 +300,11 @@ public partial class App : System.Windows.Application
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
         trayMenu.Items.Add("Settings", null, (_, _) => ShowSettings());
         trayMenu.Items.Add("Exit", null, async (_, _) => await ExitAsync());
+        using (var iconStream = GetResourceStream(new Uri("/AudioMix;component/Assets/AudioMix.ico", UriKind.Relative)).Stream)
+            trayIcon = new System.Drawing.Icon(iconStream);
         tray = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = trayIcon,
             Text = "AudioMix",
             Visible = true
         };
@@ -305,7 +314,7 @@ public partial class App : System.Windows.Application
             var menu = configuration.Value.TrayRightClick == TrayRightClickAction.ContextMenu ? trayMenu : null;
             if (tray!.ContextMenuStrip != menu)
             {
-                quickMixer?.Close();
+                quickMixer?.Dismiss();
                 tray.ContextMenuStrip = menu;
             }
         }
@@ -318,7 +327,7 @@ public partial class App : System.Windows.Application
             var pointer = Forms.Cursor.Position;
             var tolerance = Forms.SystemInformation.DoubleClickSize;
             // The Shell can deactivate the popup before delivering the icon's second press.
-            dismissOnRightRelease = quickMixer is not null || (popupDismissal is { } dismissal &&
+            dismissOnRightRelease = quickMixer is { IsVisible: true } || (popupDismissal is { } dismissal &&
                 Environment.TickCount64 - dismissal.Time <= Forms.SystemInformation.DoubleClickTime &&
                 Math.Abs(pointer.X - dismissal.Point.X) <= tolerance.Width &&
                 Math.Abs(pointer.Y - dismissal.Point.Y) <= tolerance.Height);
@@ -336,28 +345,35 @@ public partial class App : System.Windows.Application
             if (args.Button != Forms.MouseButtons.Right || tray.ContextMenuStrip is not null)
                 return;
 
-            if (dismissOnRightRelease || quickMixer is not null)
+            if (dismissOnRightRelease || quickMixer is { IsVisible: true })
             {
                 dismissOnRightRelease = false;
-                quickMixer?.Close();
+                quickMixer?.Dismiss();
                 popupDismissal = null;
                 return;
             }
 
-            var popup = new QuickMixerWindow { DataContext = viewModel };
-            quickMixer = popup;
-            popup.FullMixerRequested += ShowMixer;
-            popup.SettingsRequested += ShowSettings;
-            popup.ExitRequested += () => _ = ExitAsync();
-            popup.TrayAudioActionRequested += action => PerformShortcut(action, fromHotkey: false);
-            popup.Closed += (_, _) =>
+            if (quickMixer is null)
             {
-                quickMixer = null;
-                popup.DataContext = null;
-                if (popup.RightPressAtDeactivation is { } point)
-                    popupDismissal = (point, Environment.TickCount64);
-            };
-            popup.ShowNear(Forms.Cursor.Position);
+                var popup = new QuickMixerWindow();
+                quickMixer = popup;
+                popup.FullMixerRequested += ShowMixer;
+                popup.SettingsRequested += ShowSettings;
+                popup.ExitRequested += () => _ = ExitAsync();
+                popup.TrayAudioActionRequested += action => PerformShortcut(action, fromHotkey: false);
+                popup.Dismissed += () =>
+                {
+                    if (popup.RightPressAtDeactivation is { } point)
+                        popupDismissal = (point, Environment.TickCount64);
+                };
+                popup.Closed += (_, _) =>
+                {
+                    quickMixer = null;
+                    popup.DataContext = null;
+                };
+            }
+            quickMixer.DataContext = viewModel;
+            quickMixer.ShowNear(Forms.Cursor.Position);
         };
         configuration.Changed += RefreshTrayMenu;
         RefreshTrayMenu();
@@ -409,6 +425,7 @@ public partial class App : System.Windows.Application
             tray.Visible = false;
             tray.Dispose();
         }
+        trayIcon?.Dispose();
         trayMenu?.Dispose();
         mixerHost?.Dispose();
         base.OnExit(e);

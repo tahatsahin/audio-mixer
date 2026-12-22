@@ -24,6 +24,10 @@ application ports to extend behavior in small, testable changes.
   communications defaults, physical master volume and mute, and resume rebind.
 - Tray mixer controls and configurable Windows global shortcuts with conflict
   reporting and optional ChatMix feedback.
+- Active-render endpoint filtering, stable application identity improvements,
+  shared slider interaction, and the tray Quick Mixer.
+- Final stability audit and regression coverage for external Windows volume
+  edits during exit.
 
 ## 1. Stabilize the existing mixer
 
@@ -42,12 +46,12 @@ application ports to extend behavior in small, testable changes.
    session churn. Use measurements to justify preference caching, queue limits,
    and app/icon-cache eviction.
 
-## 2. Expose data the mixer already has
+## Deferred
 
-- Add a visible distinction between application mute and inherited category mute.
-
-## 3. Add missing audio controls as separate changes
-
-- **Output routing.** Treat system-default changes and per-app routing as
-  separate work from the monitored-endpoint selector. Verify documented
-  platform support before adding them.
+- **Multi-endpoint management.** AudioMix continues to monitor one endpoint
+  at a time.
+- **Global hotkeys.** New or expanded global hotkey work is deferred. Existing
+  configured shortcuts remain supported.
+- **Profiles.** Additional mixer profiles and profile switching are deferred.
+- Virtual audio drivers, output routing, equalizers, and game overlays are
+  outside the final audit scope.

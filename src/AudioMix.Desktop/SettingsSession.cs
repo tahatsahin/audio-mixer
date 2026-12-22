@@ -41,6 +41,9 @@ internal sealed class SettingsSession(JsonDesktopSettings store, DesktopSettings
 
     public void Change(Func<DesktopSettings, DesktopSettings> update) => Change(update, notify: true);
 
+    public void UpdateWindow(WindowPlacement placement) =>
+        Change(settings => settings with { Window = placement }, notify: false);
+
     private void Change(Func<DesktopSettings, DesktopSettings> update, bool notify)
     {
         var changed = update(Value);

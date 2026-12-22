@@ -22,13 +22,12 @@ Shell icon rectangle. AudioMix anchors the popup to the tray click's screen
 position, uses the monitor work area to infer the taskbar edge, and clamps
 its bounds in screen pixels after applying WPF's monitor DPI. Auto-hide falls
 back to the nearest screen edge. Small work areas can scroll the contents.
-A new popup is created on demand and closed when dismissed. Its close leaves
-the application running and releases the popup window handle.
+The popup is created on demand and reused. Dismissing it hides the window and
+detaches its mixer bindings. Explicit exit releases the window handle.
 
 Windows verification with simulated audio state covered activation, outside
 click and Escape dismissal, drag capture across the popup boundary, shared
-master-volume bindings, overflow focus, and release of the window handle
-over 20 open and close cycles. Placement was exercised on the current
+master-volume bindings, and overflow focus. Placement was exercised on the current
 monitor and with simulated work areas for all taskbar edges and a 200% pixel
 footprint. The captures are in `artifacts/quick-mixer`. Explorer tray gestures,
 live audio, mixed-DPI transitions, and exit policies with the real audio engine
