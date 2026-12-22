@@ -4,6 +4,7 @@
 
 The portable ZIP and installer carry the same self-contained application
 payload. Keep the following upstream notices in both distributions.
+The same folder includes the project's MIT license as `AudioMix-LICENSE.txt`.
 
 | Bundled dependency | Files in the application's `licenses/` folder |
 | --- | --- |

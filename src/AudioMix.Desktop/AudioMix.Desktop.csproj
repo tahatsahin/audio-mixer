@@ -19,6 +19,7 @@
     <Resource Include="Assets\AudioMix.ico" />
     <None Include="$(PkgCommunityToolkit_Mvvm)/License.md" Condition="'$(PkgCommunityToolkit_Mvvm)' != ''"
           TargetPath="licenses/CommunityToolkit.Mvvm-LICENSE.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../LICENSE" TargetPath="licenses/AudioMix-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgCommunityToolkit_Mvvm)/ThirdPartyNotices.txt" Condition="'$(PkgCommunityToolkit_Mvvm)' != ''"
           TargetPath="licenses/CommunityToolkit.Mvvm-ThirdPartyNotices.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

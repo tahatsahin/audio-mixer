@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-First public release candidate.
+First public release under the MIT License.
 
 - Windows playback session discovery, friendly application names and icons,
   built-in categories, and persistent classification overrides.

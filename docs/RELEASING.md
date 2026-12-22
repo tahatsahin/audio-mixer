@@ -6,8 +6,8 @@ record local results, hosted workflow checks, and clean-machine sign-off.
 Before pushing the first public tag, complete the clean Windows 11 x64
 standard-user checks for both package types, review the
 [bundled dependency notices](PACKAGING.md#bundled-license-notices), and
-obtain the maintainer's approval to publish. The project license and private
-vulnerability reporting channel are maintainer decisions.
+obtain the maintainer's approval to publish. Use the private reporting
+channel described in [SECURITY.md](../SECURITY.md) for security issues.
 
 ## Version and assets
 
@@ -36,10 +36,8 @@ The workflow does not edit tracked source. [SDK assembly attributes](https://lea
 
 ## Before publishing
 
-1. Confirm the repository owner's intended distribution terms. The repository
-   currently has no project license. A public GitHub repository does not
-   establish open-source licensing terms. The dependency notices supplied
-   in the package apply to those dependencies. [GitHub licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
+1. Confirm the application payload contains the [AudioMix MIT license](../LICENSE)
+   and the required notices for bundled dependencies.
 2. Use a clean checkout of the intended release commit. Run the
    [Release build, tests and NuGet advisory check](BUILD.md). Review repository
    history and any generated files for credentials before changing repository

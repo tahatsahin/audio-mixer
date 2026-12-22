@@ -4,6 +4,7 @@ Set-StrictMode -Version Latest
 $portableRuntime = 'win-x64'
 $portableManifest = 'portable-manifest.json'
 $portableNotices = @(
+    'licenses/AudioMix-LICENSE.txt',
     'licenses/CommunityToolkit.Mvvm-LICENSE.md',
     'licenses/CommunityToolkit.Mvvm-ThirdPartyNotices.txt',
     'licenses/NAudio-LICENSE.txt',

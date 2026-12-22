@@ -9,4 +9,4 @@ Use [GitHub Issues](https://github.com/tahatsahin/audio-mixer/issues/new/choose)
 - Include a regression test for behavior changes where applicable. For Windows audio and tray changes, report the hardware, Windows version, steps, and results using the [manual test checklist](docs/TESTING.md).
 - Keep pull requests focused and summarize the change, how you verified it, and any remaining limitations.
 
-Confirm licensing with the maintainer before submitting code intended for distribution. The repository currently has no project license.
+AudioMix is distributed under the [MIT License](LICENSE).

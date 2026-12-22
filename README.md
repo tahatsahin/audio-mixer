@@ -5,6 +5,7 @@ AudioMix is a Windows desktop mixer for controlling playback by application, gro
 [![CI status](https://github.com/tahatsahin/audio-mixer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tahatsahin/audio-mixer/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/tahatsahin/audio-mixer?label=latest%20release)](https://github.com/tahatsahin/audio-mixer/releases)
 ![Supported platform](https://img.shields.io/badge/Windows%2011-x64-0078D4)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Full Mixer
 
@@ -63,4 +64,4 @@ See the [build guide](docs/BUILD.md), [packaging guide](docs/PACKAGING.md), and 
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Use [SECURITY.md](SECURITY.md) for vulnerability reports. See the [changelog](CHANGELOG.md) for release changes.
 
-A project license has yet to be selected. Bundled dependencies carry their own [license and attribution notices](docs/PACKAGING.md#bundled-license-notices).
+AudioMix is licensed under the [MIT License](LICENSE). Bundled dependencies carry their own [license and attribution notices](docs/PACKAGING.md#bundled-license-notices).
