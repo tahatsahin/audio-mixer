@@ -9,7 +9,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'portable-common.ps1')
-[void](Get-PortableArchiveName $Version)
+$numericVersion = Get-PackageNumericVersion $Version
 $resolver = $ExecutionContext.SessionState.Path
 $output = $resolver.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if (-not $PublishedDirectory) { $PublishedDirectory = Join-Path $output 'publish/win-x64' }
@@ -26,7 +26,7 @@ if (-not $CompilerPath) {
 }
 $compiler = Get-Item -LiteralPath $CompilerPath
 
-$name = "AudioMix-Setup-$Version-$TargetArchitecture.exe"
+$name = Get-InstallerName $Version
 $destination = Join-Path $parent $name
 foreach ($path in @($destination, "$destination.sha256")) {
     $existing = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -38,13 +38,13 @@ foreach ($path in @($destination, "$destination.sha256")) {
 $work = New-PortableWorkDirectory $parent
 try {
     $script = Join-Path (Split-Path -Parent $PSScriptRoot) 'installer/AudioMix.iss'
-    & $compiler.FullName /Q "/DAppVersion=$Version" "/DPublishedDir=$publish" "/DInstallerOutputDir=$work" "/DTargetArchitecture=$TargetArchitecture" $script
+    & $compiler.FullName /Q "/DAppVersion=$Version" "/DAppNumericVersion=$numericVersion" "/DPublishedDir=$publish" "/DInstallerOutputDir=$work" "/DTargetArchitecture=$TargetArchitecture" $script
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed (exit $LASTEXITCODE)." }
 
     $installer = Get-Item -LiteralPath (Join-Path $work $name)
     if ($installer.VersionInfo.ProductName.Trim() -ne 'AudioMix' -or
-        $installer.VersionInfo.ProductVersion.Trim() -ne $Version -or $installer.VersionInfo.FileVersion.Trim() -ne "$Version.0") {
-        throw "Unexpected installer metadata: $($installer.VersionInfo.ProductName), product $($installer.VersionInfo.ProductVersion), file $($installer.VersionInfo.FileVersion). Expected AudioMix $Version ($Version.0)."
+        $installer.VersionInfo.ProductVersion.Trim() -ne $Version -or $installer.VersionInfo.FileVersion.Trim() -ne "$numericVersion.0") {
+        throw "Unexpected installer metadata: $($installer.VersionInfo.ProductName), product $($installer.VersionInfo.ProductVersion), file $($installer.VersionInfo.FileVersion). Expected AudioMix $Version ($numericVersion.0)."
     }
     [IO.File]::WriteAllText("$($installer.FullName).sha256", "$(Get-PortableHash $installer.FullName)  $name" + [char]10)
     Move-Item -LiteralPath $installer.FullName -Destination $destination -Force

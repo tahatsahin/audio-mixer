@@ -98,6 +98,51 @@ after signing. [Inno Setup signing documentation](https://jrsoftware.org/inno-se
 See [Installation](INSTALLATION.md) for user instructions, SmartScreen, and
 the Windows verification checklist.
 
+## Download development builds from GitHub Actions
+
+The [Development packages workflow](../.github/workflows/package.yml) runs
+on pushes to `main` and supports manual dispatch. The repository currently
+tracks `master`. Automatic runs require pushes to `main`, and the workflow
+must be on the default branch before GitHub offers manual dispatch.
+
+1. Open the repository's **Actions → Development packages** and choose a
+   successful run. To start one, select **Run workflow**, choose the
+   source branch, and confirm.
+2. Under **Artifacts**, download the `AudioMix-<version>-win-x64` bundle and
+   extract it. It contains the portable ZIP, installer EXE, `SHA256SUMS.txt`,
+   and `build-metadata.json`. The test results are a separate TRX artifact.
+   Both artifacts are retained for 14 days. The workflow uploads artifacts
+   to the run without creating a GitHub Release.
+3. Use `sourceCommit` in `build-metadata.json` to identify the exact Git
+   revision. It matches the commit appended to the executable's informational
+   version. Development versions use `MAJOR.MINOR.PATCH-dev.RUN.ATTEMPT`,
+   such as `1.0.0-dev.42.2`. Windows numeric file and assembly versions use
+   the four-part base version, such as `1.0.0.0`. The development installer
+   uses the same per-user install location and App ID as the stable installer.
+4. In the directory containing the extracted artifacts, verify both files:
+
+```powershell
+Get-Content SHA256SUMS.txt | ForEach-Object {
+    $expected, $file = $_ -split '  ', 2
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
+        throw "Checksum mismatch: $file"
+    }
+}
+```
+
+For a local equivalent, run the Release build and tests in [BUILD.md](BUILD.md),
+then use the development packaging scripts from the repository root:
+
+```powershell
+$iscc = .\scripts\install-inno-compiler.ps1 -OutputDirectory artifacts/tools
+.\scripts\package-development.ps1 -RunNumber 42 -RunAttempt 2 -CompilerPath $iscc
+```
+
+You can pass an existing verified Inno Setup 6.7.4 compiler in place of
+installing it. The script reuses the x64 publish, package, and verification
+commands, including the portable executable smoke launch. Live audio,
+interactive installer behavior and clean Windows tests remain separate.
+
 ## Use the portable ZIP
 
 Extract the entire ZIP into a permanent folder and start `AudioMix.exe`.

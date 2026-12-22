@@ -12,11 +12,20 @@ $portableNotices = @(
     'licenses/Microsoft.WindowsDesktop.App-LICENSE'
 )
 
-function Get-PortableArchiveName([string] $Version) {
-    if ($Version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
-        throw 'Use an explicit MAJOR.MINOR.PATCH version.'
+function Get-PackageNumericVersion([string] $Version) {
+    if ($Version -cnotmatch '^(?<Base>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-dev\.[1-9][0-9]*\.[1-9][0-9]*)?\z') {
+        throw 'Use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-dev.RUN.ATTEMPT.'
     }
+    $Matches.Base
+}
+
+function Get-PortableArchiveName([string] $Version) {
+    [void](Get-PackageNumericVersion $Version)
     "AudioMix-Portable-$Version-$portableRuntime.zip"
+}
+
+function Get-InstallerName([string] $Version) {
+    "AudioMix-Setup-$Version-$portableRuntime.exe"
 }
 
 function Get-PortableDirectory([string] $Path) {
@@ -93,9 +102,10 @@ function Assert-PortablePayload($Inventory, [string] $Version) {
 
     $info = $Inventory['AudioMix.exe'].VersionInfo
     $fileVersion = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
+    $numericVersion = "$(Get-PackageNumericVersion $Version).0"
     $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($Inventory['AudioMix.dll'].FullName).Version
     if ($info.ProductName -ne 'AudioMix' -or ($info.ProductVersion -split '\+', 2)[0] -ne $Version -or
-        $fileVersion -ne "$Version.0" -or $assemblyVersion.ToString() -ne "$Version.0") {
+        $fileVersion -ne $numericVersion -or $assemblyVersion.ToString() -ne $numericVersion) {
         throw "AudioMix version metadata does not match $Version."
     }
     $reader = [IO.BinaryReader]::new($Inventory['AudioMix.exe'].OpenRead())

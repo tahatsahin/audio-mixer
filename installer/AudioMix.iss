@@ -4,6 +4,9 @@
 #ifndef AppVersion
   #error AppVersion is required.
 #endif
+#ifndef AppNumericVersion
+  #define AppNumericVersion AppVersion
+#endif
 #ifndef PublishedDir
   #error PublishedDir is required.
 #endif
@@ -21,9 +24,9 @@
 AppId={{8E47D538-57EF-44BC-A18F-502DE2E2783A}
 AppName=AudioMix
 AppVersion={#AppVersion}
-VersionInfoVersion={#AppVersion}.0
+VersionInfoVersion={#AppNumericVersion}.0
 VersionInfoProductName=AudioMix
-VersionInfoProductVersion={#AppVersion}
+VersionInfoProductVersion={#AppNumericVersion}
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoDescription=AudioMix Setup
 DefaultDirName={localappdata}\Programs\AudioMix
