@@ -1,14 +1,15 @@
 # AudioMix changelog
 
-## Unreleased
+## 1.1.0
 
 - Detect installed Steam games from local library manifests and the audio
   session's executable path, even when the game has no built-in rule.
-- Show Steam's game title on verified Full Mixer cards, such as **FPS Chess**
-  for its x64 shipping executable. Existing category overrides, volumes, and
-  mute settings continue to apply.
+- Show Steam's game title on verified Full Mixer cards. Existing category
+  overrides, volumes, and mute settings continue to apply.
 - Add classification diagnostics for the display name, executable path,
   category, reason, and Steam AppID when matched.
+- Make hover tooltips readable in the dark theme in both mixers.
+- Show **AudioMix** as the application name in Windows taskbar settings.
 
 ## 1.0.1
 

@@ -80,11 +80,11 @@ payloads against the [bundled notice inventory](PACKAGING.md#bundled-license-not
 
 ## Versioning
 
-`Directory.Build.props` contains the default Semantic Version, **1.0.1**.
+`Directory.Build.props` contains the default Semantic Version, **1.1.0**.
 Override it in CI with the MSBuild `Version` property:
 
 ```powershell
-dotnet build AudioMix.slnx -c Release -p:Version=1.0.1
+dotnet build AudioMix.slnx -c Release -p:Version=1.1.0
 dotnet test AudioMix.slnx -c Release --no-build
 ```
 
