@@ -579,6 +579,7 @@ internal sealed partial class ApplicationStrip : ObservableObject
     private readonly ApplicationIcons icons;
     private readonly MixApplicationId id;
     private readonly string? executable;
+    private readonly string fallbackName;
     private readonly Dictionary<string, long> attemptedIcons = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<MixedSession> currentSessions = [];
 
@@ -590,12 +591,14 @@ internal sealed partial class ApplicationStrip : ObservableObject
         executable = first.Session.Identity?.ExecutableName ?? first.Session.ExecutableName;
         var metadata = first.Session.Identity ?? ApplicationIdentityResolver.Resolve(first.Session.ProcessId,
             processName: executable, isSystemSounds: first.Session.IsSystemSounds);
-        Name = metadata.DisplayName;
+        fallbackName = metadata.DisplayName;
+        name = first.DisplayName ?? fallbackName;
         Kind = metadata.Kind;
         category = first.Category;
     }
 
-    public string Name { get; }
+    [ObservableProperty]
+    private string name;
     public MeterViewModel Meter { get; } = new();
     public ApplicationIdentityKind Kind { get; }
     public bool CanReassign => executable is not null;
@@ -666,6 +669,7 @@ internal sealed partial class ApplicationStrip : ObservableObject
 
     public void Update(MixedSession member, IReadOnlyList<MixedSession> sessions)
     {
+        Name = member.DisplayName ?? fallbackName;
         if (!owner.IsPending(this, nameof(Volume)))
             Volume = member.Application.Volume.Value * 100d;
         if (!owner.IsPending(this, nameof(Muted)))

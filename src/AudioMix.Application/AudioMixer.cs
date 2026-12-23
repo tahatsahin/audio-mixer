@@ -29,7 +29,10 @@ public readonly record struct MixApplicationId
 }
 
 public sealed record MixedSession(PlaybackSession Session, MixApplicationId ApplicationId,
-    ApplicationCategory Category, MixControls Application, MixControls CategoryControls, MixControls Effective);
+    ApplicationCategory Category, MixControls Application, MixControls CategoryControls, MixControls Effective)
+{
+    public string? DisplayName { get; init; }
+}
 
 public sealed record MixSnapshot(MixLevel Balance, IReadOnlyList<MixedSession> Sessions)
 {
@@ -268,7 +271,8 @@ public sealed class AudioMixer(IAudioEngine engine, SessionClassification classi
                     }
 
                     if (inScope)
-                        mixed.Add(new MixedSession(session, id, item.Category, app, category, effective));
+                        mixed.Add(new MixedSession(session, id, item.Category, app, category, effective)
+                            { DisplayName = item.Decision.DisplayName });
                     else
                     {
                         controlledSessions.Remove(session.Key);

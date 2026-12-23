@@ -71,7 +71,8 @@ public partial class App : System.Windows.Application
         var engine = new WindowsAudioEngine();
         var preferences = new JsonClassificationPreferences(JsonClassificationPreferences.DefaultPath);
         var selection = initial.FollowDefault ? PlaybackSelection.FollowDefault : new PlaybackSelection(initial.PreferredEndpointId);
-        var mixer = new AudioMixer(engine, new SessionClassification(preferences), selection, initial.Mixer);
+        var classification = new SessionClassification(preferences, [new SteamGameProvider(WindowsSteamInstallation.FindRoots)]);
+        var mixer = new AudioMixer(engine, classification, selection, initial.Mixer);
         var viewModel = new MixerViewModel(engine, mixer, preferences, new ApplicationIcons(configuration.Log), engine,
             meterOverride ?? initial.MeterRate, engine, configuration);
 

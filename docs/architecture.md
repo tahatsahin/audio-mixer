@@ -53,6 +53,11 @@ ticks do not rebuild mixer snapshots or write volume. See [activity meters](acti
   providers and Other. Windows system sounds are recognized from the session
   flag. A rule still applies to every process with that basename, even when
   full executable paths distinguish their mixer identities.
+- The Steam provider reads a cached inventory of installed applications from
+  local library metadata. Infrastructure supplies the Windows installation
+  paths. Application refreshes the inventory off the dispatcher and matches
+  session executable paths without consulting Windows audio APIs or changing
+  application identities. [Classification](classification.md)
 - Phase 3 keeps base volume, category volume, ChatMix balance, application
   mute, and category mute independent. Core computes effective volume as the
   product of base volume, category volume, and the linear ChatMix gain.
