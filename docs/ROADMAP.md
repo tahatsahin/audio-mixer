@@ -4,6 +4,9 @@ This roadmap follows the [implementation audit](AUDIT.md). Keep the working
 session discovery, classifier, mixer, and WPF structure. Use the existing
 application ports to extend behavior in small, testable changes.
 
+See [feature next steps](NEXT_STEPS.md) for the proposed manual profiles
+release and later candidates.
+
 ## Completed
 
 - Solution structure and Windows playback discovery, with audio sessions keyed
@@ -18,8 +21,8 @@ application ports to extend behavior in small, testable changes.
   classification rules, and reset to automatic classification.
 - Session peak sampling and maximum-of-session activity indicators in the
   application cards and category columns.
-- Separate ChatMix balance, gain and effective-volume readouts, a keyboard
-  accessible center reset, and one live mixer host per Windows session.
+- ChatMix with a keyboard-accessible center reset, a shared two-color track,
+  and one live mixer host per Windows session.
 - Monitored playback endpoint selection, separate Windows playback and
   communications defaults, physical master volume and mute, and resume rebind.
 - Tray mixer controls and configurable Windows global shortcuts with conflict
@@ -46,12 +49,12 @@ application ports to extend behavior in small, testable changes.
    session churn. Use measurements to justify preference caching, queue limits,
    and app/icon-cache eviction.
 
-## Deferred
+## Feature sequencing
 
-- **Multi-endpoint management.** AudioMix continues to monitor one endpoint
-  at a time.
+- **Profiles.** Manual mixer profiles are the proposed next feature.
+- **Multi-endpoint management.** A later experiment. AudioMix currently
+  monitors one endpoint at a time.
 - **Global hotkeys.** New or expanded global hotkey work is deferred. Existing
   configured shortcuts remain supported.
-- **Profiles.** Additional mixer profiles and profile switching are deferred.
 - Virtual audio drivers, output routing, equalizers, and game overlays are
   outside the final audit scope.

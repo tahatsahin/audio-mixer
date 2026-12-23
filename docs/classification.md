@@ -46,8 +46,8 @@ layouts remain ambiguous. Use an override if automatic classification is
 incorrect or no usable path is available.
 
 For a verified match, the Full Mixer uses the title from Steam's manifest
-when available. For example, an audio session from
-`FPSChess-Win64-Shipping.exe` appears as **FPS Chess**. The clean title still
+when available. For example, a shipping executable may display as
+**Example Game**, the title listed in its manifest. The clean title still
 applies when a user override selects a different category. Volume and mute
 preferences keep their existing application identity, and category overrides
 remain keyed by executable filename. If the manifest has no usable title,
@@ -85,11 +85,11 @@ Other, then Game in a new process, then Other after removal. With two live
 sessions for the same executable, confirm that both rows show the same
 category and retain distinct session identities.
 
-With Muck, FPS Chess, or another installed Steam game, start playback and run:
+Start audio playback in an installed Steam game and run:
 
 ```powershell
 dotnet run --project src/AudioMix.Diagnostics -c Release --no-build -- list
-dotnet run --project src/AudioMix.Diagnostics -c Release --no-build -- classify-path 'D:\SteamLibrary\steamapps\common\Muck\Muck.exe'
+dotnet run --project src/AudioMix.Diagnostics -c Release --no-build -- classify-path 'D:\SteamLibrary\steamapps\common\Example Game\ExampleGame.exe'
 ```
 
 Replace the example path with the installed executable path. The live
@@ -100,7 +100,7 @@ path and does not resolve a running process's file metadata. Expect
 shows the override reason. Diagnostics may contain personal paths. Redact
 them before sharing.
 
-In the Full Mixer, confirm that FPS Chess displays as **FPS Chess** while
-playing audio. To check a category override, use a test profile or record
-the current category first. The card should keep the clean title after
-reassignment and after restoring automatic classification.
+In the Full Mixer, confirm that the game displays its Steam title while
+playing audio. To check a category override, first record the current
+category. The card should keep the clean title after reassignment and after
+restoring automatic classification.

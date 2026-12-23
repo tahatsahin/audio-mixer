@@ -1,10 +1,10 @@
 # AudioMix release candidate acceptance
 
-## Current release
+## Published release checks
 
 [AudioMix 1.0.1](https://github.com/tahatsahin/audio-mixer/releases/tag/v1.0.1)
-is the latest stable release. Its GitHub release workflow passed build, tests,
-packaging, and asset verification. The local Release run passed 139 tests.
+passed build, tests, packaging, and asset verification in GitHub Actions.
+The local Release run passed 139 tests.
 Keep using the manual checklist below for live audio and clean-machine tests.
 
 ## Historical audit results
