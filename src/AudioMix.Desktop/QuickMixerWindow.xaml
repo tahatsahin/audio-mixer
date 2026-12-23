@@ -124,36 +124,8 @@
                 </Border>
 
                 <Border Style="{StaticResource QuickSection}">
-                    <StackPanel>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Center" Style="{StaticResource CenterButton}"
-                                    Command="{Binding ResetBalanceCommand}" IsEnabled="{Binding Ready}"
-                                    AutomationProperties.Name="Reset ChatMix to center" />
-                            <TextBlock Text="ChatMix" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <Grid Margin="0,5,0,0">
-                            <StackPanel HorizontalAlignment="Left">
-                                <TextBlock Foreground="{StaticResource Lavender}" FontWeight="SemiBold"
-                                           Text="{Binding ChatBalancePercent, StringFormat='{}Chat {0}%'}" />
-                                <TextBlock Style="{StaticResource GainLabel}" Text="{Binding ChatGainPercent, StringFormat='{}Gain {0}%'}" />
-                            </StackPanel>
-                            <StackPanel HorizontalAlignment="Right">
-                                <TextBlock Foreground="{StaticResource Mint}" FontWeight="SemiBold"
-                                           Text="{Binding GameBalancePercent, StringFormat='{}Game {0}%'}" />
-                                <TextBlock Style="{StaticResource GainLabel}" HorizontalAlignment="Right"
-                                           Text="{Binding GameGainPercent, StringFormat='{}Gain {0}%'}" />
-                            </StackPanel>
-                        </Grid>
-                        <Grid>
-                            <Border Width="2" Height="24" CornerRadius="1" Background="{StaticResource MutedText}"
-                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-                            <local:MixerSlider Style="{StaticResource BalanceSlider}" Value="{Binding Balance}"
-                                               IsEnabled="{Binding Ready}" ResetCommand="{Binding ResetBalanceCommand}"
-                                               Foreground="{StaticResource Lavender}" Background="{StaticResource Mint}"
-                                               AutomationProperties.Name="Game / Chat balance"
-                                               ToolTip="Move left to reduce Game, right to reduce Chat. Double-click to center at full gain on both sides." />
-                        </Grid>
-                    </StackPanel>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChatMixControls}"
+                                    HorizontalContentAlignment="Stretch" Focusable="False" />
                 </Border>
 
                 <Border Style="{StaticResource QuickSection}">

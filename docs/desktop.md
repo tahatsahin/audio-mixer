@@ -15,8 +15,8 @@ dotnet run --project src/AudioMix.Desktop --no-build
 - Drag a vertical fader to change its category volume. Use an application
   fader to change its base volume. Toggle each mute independently and confirm
   that clearing category mute preserves application mute.
-- Move the balance to the left for Chat, center for full Game and Chat gain,
-  and right for Game. Check that Media, System, and Other stay at their
+- Move the balance to the left for Game, center for full Game and Chat gain,
+  and right for Chat. Check that Media, System, and Other stay at their
   previous levels.
 - Drag an application's icon to a different category, or focus its actions
   button and press Enter to open the keyboard-accessible menu. The row should
@@ -66,9 +66,9 @@ DIP visual thumb. The shared template keeps these areas inside their cells.
 - Hover and roll the wheel by one detent. The hovered slider should move one
   step. Move off the slider and verify that the enclosing list scrolls normally.
   Tab to the slider and check the focus outline and arrow keys.
-- Double-click ChatMix and check both balance percentages return to 50% and
-  both gains to 100%. Repeat with **Center**. Confirm that left reduces Game,
-  right reduces Chat, and moving a vertical fader up raises its volume.
+- Double-click ChatMix and check both balance percentages return to 50%.
+  Repeat with **Reset** below the rail. Confirm that left reduces Chat,
+  right reduces Game, and moving a vertical fader up raises its volume.
 - Repeat at 100%, 125%, 150%, and 200% Windows display scaling. Check the
   pointer targets, center marker, focus outline, and spacing between controls.
 

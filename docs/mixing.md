@@ -5,14 +5,15 @@ and ChatMix balance as separate controls. For each session it applies
 `base volume × category volume × ChatMix gain`. Application and category
 mute combine with logical OR. Mute leaves the volume scalar intact.
 
-| Balance | Game gain | Chat gain |
+| Stored Game balance | Game gain | Chat gain |
 | --- | --- | --- |
 | 0.0 | 0.0 | 1.0 |
 | 0.5 | 1.0 | 1.0 |
 | 1.0 | 1.0 | 0.0 |
 
 Gain changes linearly between those points. Media, System, and Other always
-have a ChatMix gain of 1.0. The balance labels show slider position. At 50/50,
+have a ChatMix gain of 1.0. The desktop slider position shows Chat's share,
+which is the complement of the stored Game balance. At 50/50,
 both gains are 100%, so ChatMix leaves both sides unattenuated. The effective
 session level shown on the application card also includes application base
 volume and category volume. A card with differing session levels shows a range.
@@ -57,10 +58,12 @@ dotnet test AudioMix.slnx --no-build
 dotnet run --project src/AudioMix.Desktop --no-build
 ```
 
-Tab to the balance slider and use the arrow keys to move it. At both ends,
-check that the indicated gain for the quieter side reaches 0%. Press **Center**
-and confirm 50/50 balance, 100% Chat gain, and 100% Game gain. Lower a category
-fader and compare the application's base and effective readouts.
+Tab to the balance slider and use the arrow keys to move it. At physical
+positions 0%, 25%, 50%, 75%, and 100%, check that the Chat-colored segment
+reaches from the left edge to the thumb and that mint fills the remainder on
+the right. Press **Reset** and confirm 50/50
+balance. The category faders display their base volumes. Use diagnostics below
+to verify the resulting effective levels and endpoint gains.
 
 For numeric diagnostics, close the desktop mixer first and run
 `dotnet run --project src/AudioMix.Diagnostics --no-build -- mix`.

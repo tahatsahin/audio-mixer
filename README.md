@@ -30,7 +30,7 @@ See the [installation guide](docs/INSTALLATION.md) for upgrades, uninstall, and 
 
 ## Using ChatMix
 
-Assign your game to **Game** and your voice app to **Chat**. Move the balance left to favor Chat or right to favor Game. **Center** returns to 50/50.
+Assign your game to **Game** and your voice app to **Chat**. Move the thumb left to favor Game or right to favor Chat. **Reset** returns to 50/50. The rail shows Chat's share to the left of the thumb and Game's share to its right.
 
 | Slider position | Chat gain | Game gain |
 | --- | ---: | ---: |
@@ -38,7 +38,7 @@ Assign your game to **Game** and your voice app to **Chat**. Move the balance le
 | Center (50/50) | 100% | 100% |
 | Full Game | 0% | 100% |
 
-Gain changes linearly between these positions. The balance percentages describe slider position. The gain figures describe attenuation applied on top of the configured mixer levels. Media, System, and Other are unaffected.
+Gain changes linearly between these positions. The balance percentages describe slider position. The gain figures in the table describe attenuation applied on top of the configured mixer levels. Media, System, and Other are unaffected.
 
 ## Scope and limitations
 
