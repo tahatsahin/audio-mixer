@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a problem with AudioMix.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove credentials, usernames, personal paths, device identifiers, and sensitive log entries before submitting. Use [private vulnerability reporting](https://github.com/tahatsahin/audio-mixer/security/advisories/new) for security issues.
+  - type: input
+    id: audiomix_version
+    attributes:
+      label: AudioMix version
+      description: Find the version in Settings → Diagnostics. Include the package type (installer, portable ZIP, or source build).
+      placeholder: "1.1.0, portable ZIP"
+    validations:
+      required: true
+  - type: input
+    id: windows_version
+    attributes:
+      label: Windows version and build
+      description: Run winver and enter the Windows edition, version, and OS build.
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug description
+      description: Summarize the problem and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start from ...
+        2. Open or click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: reproducibility
+    attributes:
+      label: Reproducibility
+      options:
+        - Every time
+        - Intermittently
+        - Happened once
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Attach redacted screenshots if they help explain the problem.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Settings → Diagnostics shows the log location. Paste a short, redacted excerpt if available.
+      render: text

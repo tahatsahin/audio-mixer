@@ -66,6 +66,6 @@ See the [build guide](docs/BUILD.md), [packaging guide](docs/PACKAGING.md), and 
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Use [SECURITY.md](SECURITY.md) for vulnerability reports. See the [changelog](CHANGELOG.md) for release changes.
 
-See the [roadmap](docs/ROADMAP.md) and [proposed next features](docs/NEXT_STEPS.md) for planned work.
+See the [roadmap](ROADMAP.md) for product goals and [GitHub Issues](https://github.com/tahatsahin/audio-mixer/issues) for individual work.
 
 AudioMix is licensed under the [MIT License](LICENSE). Bundled dependencies carry their own [license and attribution notices](docs/PACKAGING.md#bundled-license-notices).

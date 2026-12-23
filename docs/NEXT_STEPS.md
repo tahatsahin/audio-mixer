@@ -1,11 +1,47 @@
 # AudioMix next steps
 
-The proposed next feature is **manual mixer profiles**. A user should be
-able to save a gaming setup, switch to a calls setup, and return to the
-original mix from the tray. This can be the focus of a future minor release.
-The sequencing below is a proposal. See the [roadmap](ROADMAP.md) for the
-existing stabilization work and the [changelog](../CHANGELOG.md) for shipped
-changes.
+Installer maintenance and in-app updates are the first two priorities.
+Manual mixer profiles follow. See the [roadmap](../ROADMAP.md) for
+stabilization work and the [changelog](../CHANGELOG.md) for shipped changes.
+
+## Priority 1 — Repair or uninstall from Setup
+
+- When Setup detects an existing per-user AudioMix installation, offer
+  **Repair** and **Uninstall** from the same setup executable. Keep the
+  existing fresh install and upgrade flows.
+- Repair restores missing or damaged application files and the registered
+  Start menu shortcut. Uninstall uses the registered AudioMix uninstaller
+  and removes the installation and its shortcuts. Both preserve the user's
+  settings, classification overrides, and logs.
+- If AudioMix is running, ask the user to exit through the tray. Block
+  accidental downgrades and leave an existing installation intact if the
+  user cancels.
+
+Test a fresh install, same-version repair with a missing file, uninstall
+from both Setup and Windows Settings, and an upgrade from an earlier
+release. Check the per-user install location, shortcuts, installed-app
+entry, and persistence after reinstalling.
+
+## Priority 2 — Check for and install updates from AudioMix
+
+- Add **Check for updates** in Settings. Compare the installed version with
+  the latest stable AudioMix release on GitHub and show the version and
+  release notes. Keep prereleases outside the default channel.
+- For installer-based copies, offer **Download and install**. Validate
+  the Windows x64 release asset against its published SHA-256 checksum
+  before offering to run it. Ask for confirmation, then hand off to Setup
+  after AudioMix completes its normal exit. Portable copies should offer
+  the ZIP and instructions for replacing the extracted folder.
+- Make background notifications optional. A proposed default is to show
+  an update banner in Settings and offer an opt-in tray notification.
+  Keep automatic checks infrequent and remember dismissed versions to
+  avoid repeated prompts.
+
+Test update available, already current, offline, cancellation, missing
+or invalid assets, and checksum mismatch. Check that the installer can
+upgrade a standard-user installation with existing mixer preferences and
+that a failed check leaves the mixer usable. Document update checks as
+network requests when the feature ships.
 
 ## Verify the 1.1.0 changes
 
@@ -60,17 +96,7 @@ changes.
 - Test external Windows volume edits after applying a profile, including
   immediately before exit. Physical master volume remains independent.
 
-## After manual profiles
-
-| Priority | Feature | Proposed scope and acceptance |
-| --- | --- | --- |
-| Next | Automatic profile switching | Start with opt-in rules for a selected app becoming active or a selected headset connecting. Show what triggered the switch. Define precedence when two rules match, add a per-session pause, and verify that app churn or reconnect bursts cannot cause rapid switches. |
-| Next | Classification transparency | Show the current category reason in application details and provide a direct route to reassign or reset. If a game stays in Other, users should be able to tell whether an override, unavailable executable path, or missing provider match explains it. |
-| Next | Settings backup and restore | Export mixer profiles, saved levels, and classification overrides to a user-selected file. Validate reimports, preview affected settings, and keep the original preferences recoverable when an import fails. |
-| Later | Additional game stores | After Steam has been verified, add one provider based on user demand, such as GOG or Epic. Use local install metadata and executable boundaries. Preserve manual overrides and add fixtures for each provider. |
-| Later | Mixer accessibility | Review keyboard-only access to app actions and profiles, focus visibility, tooltip readability, and screen reader announcements for category, volume, mute, and ChatMix. Verify at several Windows scaling levels. |
-| Later | Multi-endpoint monitoring | Start with an experiment that shows sessions on two selected playback endpoints. Give each endpoint an independent master control and define how to handle the same app playing on both. Test disconnect, reconnect, resume, and cross-endpoint session churn before adding controls to Quick Mixer. Windows retains control of audio routing. |
-| As needed | Device recovery and diagnostics | Reproduce reports before changing retry behavior. Expand the copyable diagnostics with the monitored endpoint, session classification reason, and recovery status. Keep private paths easy to redact. |
+Individual features and their acceptance criteria belong in [GitHub Issues](https://github.com/tahatsahin/audio-mixer/issues).
 
 ## Release boundaries
 

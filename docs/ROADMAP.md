@@ -1,11 +1,11 @@
-﻿# AudioMix roadmap
+# AudioMix implementation history
 
 This roadmap follows the [implementation audit](AUDIT.md). Keep the working
 session discovery, classifier, mixer, and WPF structure. Use the existing
 application ports to extend behavior in small, testable changes.
 
-See [feature next steps](NEXT_STEPS.md) for the proposed manual profiles
-release and later candidates.
+See the [product roadmap](../ROADMAP.md) for current priorities and
+[GitHub Issues](https://github.com/tahatsahin/audio-mixer/issues) for individual tasks.
 
 ## Completed
 
@@ -32,7 +32,7 @@ release and later candidates.
 - Final stability audit and regression coverage for external Windows volume
   edits during exit.
 
-## 1. Stabilize the existing mixer
+## Stabilization areas from the audit
 
 1. **High — device and session recovery.** Verify default switching, unplug and
    reconnect, inactive-to-expired transitions, and Windows Audio service restart.
@@ -48,13 +48,3 @@ release and later candidates.
    Add native or Windows harness coverage for callback ordering and sustained
    session churn. Use measurements to justify preference caching, queue limits,
    and app/icon-cache eviction.
-
-## Feature sequencing
-
-- **Profiles.** Manual mixer profiles are the proposed next feature.
-- **Multi-endpoint management.** A later experiment. AudioMix currently
-  monitors one endpoint at a time.
-- **Global hotkeys.** New or expanded global hotkey work is deferred. Existing
-  configured shortcuts remain supported.
-- Virtual audio drivers, output routing, equalizers, and game overlays are
-  outside the final audit scope.

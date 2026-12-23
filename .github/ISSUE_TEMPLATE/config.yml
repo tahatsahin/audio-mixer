@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/tahatsahin/audio-mixer/security/advisories/new
+    about: Use a private report for vulnerabilities and sensitive evidence.
+  - name: Installation and troubleshooting
+    url: https://github.com/tahatsahin/audio-mixer/blob/main/docs/INSTALLATION.md
+    about: Find installation, upgrade, and uninstall instructions.
