@@ -94,3 +94,8 @@ version. The informational version embeds the Git revision when Source
 Link can resolve it. CI can supply `-p:SourceRevisionId=<commit>` when
 building from an exported source tree. The Win32 manifest also declares a
 stable side-by-side application identity. [SDK assembly attributes](https://learn.microsoft.com/dotnet/standard/assembly/set-attributes-project-file)
+
+The desktop executable uses **AudioMix** for both its product name and
+Windows file description. After a Release build, open **Properties →
+Details** on `AudioMix.exe` to verify both fields. To check the taskbar
+settings label, exit the old instance and launch the updated executable.
