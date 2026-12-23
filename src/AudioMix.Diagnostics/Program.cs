@@ -6,15 +6,16 @@ using AudioMix.Core;
 using AudioMix.Infrastructure.Windows;
 
 var preferences = new JsonClassificationPreferences(JsonClassificationPreferences.DefaultPath);
-var classification = new SessionClassification(preferences);
+var classification = new SessionClassification(preferences, [new SteamGameProvider(WindowsSteamInstallation.FindRoots)]);
 
 if (args is not ["devices" or "list" or "watch" or "control" or "mix"] &&
-    args is not ["classify", _] &&
+    args is not ["classify" or "classify-path", _] &&
     args is not ["override", "set", _, _] &&
     args is not ["override", "remove", _])
 {
     Console.Error.WriteLine("Usage: AudioMix.Diagnostics devices|list|watch|control|mix");
     Console.Error.WriteLine("       AudioMix.Diagnostics classify <executable>");
+    Console.Error.WriteLine("       AudioMix.Diagnostics classify-path <absolute executable path>");
     Console.Error.WriteLine("       AudioMix.Diagnostics override set <executable> <Game|Chat|Media|System|Other>");
     Console.Error.WriteLine("       AudioMix.Diagnostics override remove <executable>");
     return 2;
@@ -33,6 +34,19 @@ try
     {
         var classifier = await classification.LoadClassifierAsync(cancellation.Token);
         Console.WriteLine(classifier.Classify(executable));
+        return 0;
+    }
+
+    if (args is ["classify-path", var path])
+    {
+        if (!Path.IsPathFullyQualified(path) || !Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("Provide an absolute .exe path.");
+            return 2;
+        }
+        var identity = ApplicationIdentityResolver.Resolve(0, executablePath: Path.GetFullPath(path));
+        var classifier = await classification.LoadClassifierAsync(cancellation.Token);
+        Console.WriteLine(DescribeClassification(identity, classifier.Explain(identity.ExecutableName, identity: identity)));
         return 0;
     }
 
@@ -71,7 +85,7 @@ try
                 Console.Error.WriteLine(error);
             break;
         case "list":
-            await PrintAsync(await engine.GetSnapshotAsync());
+            await PrintAsync(await engine.GetSnapshotAsync(), showClassificationDetails: true);
             break;
         case "watch":
             await WatchAsync(engine, cancellation.Token);
@@ -186,7 +200,13 @@ static string Describe(PlaybackSession session)
     return $"{display} (PID {session.ProcessId}) [{session.Key.InstanceId}]";
 }
 
-async Task PrintAsync(AudioSnapshot snapshot)
+static string DescribeClassification(ApplicationMetadata? identity, ClassificationDecision decision) =>
+    $"category={decision.Category} reason={JsonSerializer.Serialize(decision.Reason)} " +
+    $"name={JsonSerializer.Serialize(decision.DisplayName ?? identity?.DisplayName)} " +
+    $"identity={JsonSerializer.Serialize(identity?.StableId)} path={JsonSerializer.Serialize(identity?.ExecutablePath)} " +
+    $"provider={decision.Provider ?? "none"} appid={decision.ProviderApplicationId ?? "none"}";
+
+async Task PrintAsync(AudioSnapshot snapshot, bool showClassificationDetails = false)
 {
     IReadOnlyList<ClassifiedSession>? classifications = null;
     try
@@ -207,6 +227,8 @@ async Task PrintAsync(AudioSnapshot snapshot)
         var category = classifications?[index].Category.ToString() ?? "Unavailable";
         Console.WriteLine(FormattableString.Invariant(
             $"  {index + 1}. {Describe(session)} category={category} {session.State} volume={session.Volume:0.######} mute={session.IsMuted} endpoint={session.Key.DeviceId}"));
+        if (showClassificationDetails && classifications is not null)
+            Console.WriteLine($"     {DescribeClassification(session.Identity, classifications[index].Decision)}");
     }
 
     foreach (var error in snapshot.Errors)

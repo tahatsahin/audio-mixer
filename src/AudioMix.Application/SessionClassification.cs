@@ -12,7 +12,15 @@ public interface IClassificationPreferences
         CancellationToken cancellationToken = default);
 }
 
-public sealed record ClassifiedSession(PlaybackSession Session, ApplicationCategory Category);
+public interface IRefreshableCategoryProvider : IApplicationCategoryProvider
+{
+    Task RefreshAsync(CancellationToken cancellationToken);
+}
+
+public sealed record ClassifiedSession(PlaybackSession Session, ClassificationDecision Decision)
+{
+    public ApplicationCategory Category => Decision.Category;
+}
 
 public sealed class SessionClassification(IClassificationPreferences preferences,
     IEnumerable<IApplicationCategoryProvider>? metadataProviders = null)
@@ -23,6 +31,7 @@ public sealed class SessionClassification(IClassificationPreferences preferences
 
     public async Task<ApplicationClassifier> LoadClassifierAsync(CancellationToken cancellationToken = default)
     {
+        await RefreshProvidersAsync(cancellationToken).ConfigureAwait(false);
         var builtInRules = await BuiltInRules.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         var overrides = await preferences.LoadAsync(cancellationToken).ConfigureAwait(false);
         return new ApplicationClassifier(builtInRules, overrides, providers);
@@ -38,7 +47,13 @@ public sealed class SessionClassification(IClassificationPreferences preferences
     internal static IReadOnlyList<ClassifiedSession> Classify(
         IReadOnlyList<PlaybackSession> sessions, ApplicationClassifier classifier) =>
         sessions.Select(session => new ClassifiedSession(session,
-            classifier.Classify(session.ExecutableName, session.IsSystemSounds, session.Identity))).ToArray();
+            classifier.Explain(session.ExecutableName, session.IsSystemSounds, session.Identity))).ToArray();
+
+    private async Task RefreshProvidersAsync(CancellationToken cancellationToken)
+    {
+        foreach (var provider in providers.OfType<IRefreshableCategoryProvider>())
+            await provider.RefreshAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     internal async Task<ApplicationClassifier> LoadBuiltInClassifierAsync(CancellationToken cancellationToken) =>
         new(await BuiltInRules.Value.WaitAsync(cancellationToken).ConfigureAwait(false),
