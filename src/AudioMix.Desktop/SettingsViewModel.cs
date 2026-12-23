@@ -72,11 +72,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
     ];
     public bool ActivateExistingInstance { get => Current.ActivateExistingInstance; set => Change(s => s with { ActivateExistingInstance = value }); }
     public bool ConfirmExit { get => Current.ConfirmExit; set => Change(s => s with { ConfirmExit = value }); }
-    public bool Compact
-    {
-        get => Current.Compact;
-        set { Change(s => s with { Compact = value }); mixer.ApplyAppearance(); }
-    }
     public bool ShowInactive
     {
         get => Current.ShowInactive;

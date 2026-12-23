@@ -8,7 +8,7 @@ to use the existing audio, classification, and mixer services.
 | General | Start with Windows, start minimized, minimize or close to tray, tray icon right-click behavior, activate the existing mixer on a second launch, confirm exit, and reset desktop preferences |
 | Audio | Follow the Windows playback default or choose a preferred monitor, set meter refresh rate, choose how session levels are left on exit, and reset the mixer |
 | Classification | View, edit and save, or remove individual executable overrides. Reset all returns applications to automatic classification. |
-| Appearance | Compact cards, inactive application visibility, and expanded technical session details |
+| Appearance | Inactive application visibility and expanded technical session details |
 | Shortcuts | Global shortcut assignments, ChatMix step size, and optional tray feedback |
 | Diagnostics | Version, engine status, connected endpoints, active monitored sessions, file locations, and copy to clipboard |
 
@@ -29,6 +29,8 @@ and never persist process IDs, endpoint session IDs, or effective attenuated
 volumes. Changes are saved after roughly 850 ms of inactivity. A normal exit
 flushes pending changes. Writes use same-directory temporary files and atomic
 replacement. Endpoint master volume and mute remain Windows settings.
+Older files may contain the retired Full Mixer `Compact` preference.
+AudioMix ignores that field on load and omits it on the next settings save.
 
 The existing `classification-overrides.json` remains the source for both
 diagnostics and the desktop. Classification edits are explicit and use the

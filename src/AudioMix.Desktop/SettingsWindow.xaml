@@ -122,7 +122,6 @@
             </TabItem>
             <TabItem Header="Appearance">
                 <StackPanel>
-                    <CheckBox Content="Compact mode" IsChecked="{Binding Compact}" />
                     <CheckBox Content="Show inactive applications" IsChecked="{Binding ShowInactive}" />
                     <CheckBox Content="Show technical session details" IsChecked="{Binding ShowTechnicalDetails}" />
                 </StackPanel>
