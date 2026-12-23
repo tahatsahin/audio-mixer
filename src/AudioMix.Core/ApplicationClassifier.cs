@@ -12,6 +12,15 @@ public enum ApplicationCategory
 public interface IApplicationCategoryProvider
 {
     ApplicationCategory? Classify(ApplicationMetadata identity);
+
+    ClassificationDecision? Explain(ApplicationMetadata identity) =>
+        Classify(identity) is { } category ? new(category, "Application metadata", GetType().Name) : null;
+}
+
+public readonly record struct ClassificationDecision(
+    ApplicationCategory Category, string Reason, string? Provider = null, string? ProviderApplicationId = null)
+{
+    public string? DisplayName { get; init; }
 }
 
 public sealed class ApplicationClassifier
@@ -31,32 +40,46 @@ public sealed class ApplicationClassifier
     }
 
     public ApplicationCategory Classify(string? executableName, bool isSystemSounds = false,
+        ApplicationMetadata? identity = null) => Explain(executableName, isSystemSounds, identity).Category;
+
+    public ClassificationDecision Explain(string? executableName, bool isSystemSounds = false,
         ApplicationMetadata? identity = null)
     {
         var executable = ExecutableNames.Normalize(identity?.ExecutableName ?? executableName);
         if (executable is not null && overrides.TryGetValue(executable, out var category))
-            return category;
+            return WithProviderDisplayName(new(category, "User override"), identity);
 
         if (isSystemSounds || identity?.Kind == ApplicationIdentityKind.SystemSounds)
-            return ApplicationCategory.System;
+            return new(ApplicationCategory.System, "Windows system sounds");
 
         if (executable is not null && builtInRules.TryGetValue(executable, out category))
-            return category;
+            return WithProviderDisplayName(new(category, "Built-in executable rule"), identity);
 
         if (identity is not null)
         {
-            foreach (var provider in metadataProviders)
-            {
-                if (provider.Classify(identity) is { } result)
-                    return result;
-            }
-
             var original = ExecutableNames.Normalize(identity.OriginalFilename);
             if (original is not null && builtInRules.TryGetValue(original, out category))
-                return category;
+                return WithProviderDisplayName(new(category, "Built-in original executable rule"), identity);
+
+            foreach (var provider in metadataProviders)
+            {
+                if (provider.Explain(identity) is { } result)
+                    return result;
+            }
         }
 
-        return ApplicationCategory.Other;
+        return new(ApplicationCategory.Other, "No automatic rule matched");
+    }
+
+    private ClassificationDecision WithProviderDisplayName(ClassificationDecision decision, ApplicationMetadata? identity)
+    {
+        if (identity is not null)
+        {
+            foreach (var provider in metadataProviders)
+                if (provider.Explain(identity)?.DisplayName is { } displayName)
+                    return decision with { DisplayName = displayName };
+        }
+        return decision;
     }
 
     private static Dictionary<string, ApplicationCategory> NormalizeRules(

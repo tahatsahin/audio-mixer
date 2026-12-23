@@ -13,6 +13,8 @@ AudioMix is a Windows desktop mixer for controlling playback by application, gro
 
 AudioMix discovers Windows playback sessions and groups them into Game, Chat, Media, System, and Other. Adjust an app or category's volume and mute independently. Use an app's context menu to change its category or return to automatic classification. The device master controls the monitored playback endpoint independently of the session controls.
 
+The current source build can identify installed Steam games and show their Steam titles, such as **FPS Chess**. User category overrides still take priority. [Steam detection and diagnostics](docs/classification.md#steam-game-discovery)
+
 ## Quick Mixer
 
 ![AudioMix tray Quick Mixer showing master volume, ChatMix, and five category controls](docs/images/quick-mixer.png)
