@@ -25,6 +25,11 @@ mapping, and Reset at the five ChatMix acceptance positions. Set
 `AUDIOMIX_CHATMIX_SCREENSHOTS` to an absolute output directory before running
 the test to capture the 25%, 50%, and 75% positions.
 
+The desktop tests also verify text and structured tooltips against the dark
+theme. For a manual check, hover over Settings, a mute button, ChatMix, and
+an application name. Confirm that the tooltip text is readable and that
+the tooltip closes when the pointer leaves. Repeat in Quick Mixer.
+
 The prior audit's Debug and Release runs each passed 137 tests with zero
 build warnings.
 The isolated Windows Quick Mixer probe also checked outside-click and Escape
