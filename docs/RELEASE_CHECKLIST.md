@@ -78,8 +78,10 @@ user account. Preserve the starting levels on a disposable audio session.
   Record SmartScreen or organizational policy behavior.
 - [ ] Play audio in test apps assigned to Game and Chat and in a third
   category. Check per-app and category mute and volume, Windows Volume Mixer
-  edits, physical master independence, and session discovery. Verify full
-  left favors Chat, full right favors Game, the center leaves both
+  edits, physical master independence, and session discovery. In the
+  1.0.0-rc.1 candidate, left favors Chat and right favors Game.
+  In the current Full and Quick Mixers, left favors Game and right favors
+  Chat. In both layouts, the center leaves both
   unattenuated, and repeated adjustments leave base levels intact.
 - [ ] Check default endpoint following, explicit device selection without
   changing the Windows default, device disconnect/reconnect, and sleep/resume.

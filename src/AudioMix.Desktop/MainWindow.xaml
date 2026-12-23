@@ -130,7 +130,6 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="28" />
                                 <RowDefinition />
-                                <RowDefinition Height="18" />
                             </Grid.RowDefinitions>
                             <TextBlock Text="{Binding Volume, StringFormat={}{0:0}%}" Style="{StaticResource CategoryValue}" />
                             <Grid Grid.Row="1" HorizontalAlignment="Center">
@@ -157,8 +156,6 @@
                                              AutomationProperties.HelpText="{Binding Meter.Activity}"
                                              ToolTip="{Binding Meter.Activity, StringFormat='{}Session peak activity: {0}'}" />
                             </Grid>
-                            <TextBlock Grid.Row="2" Text="{Binding Attenuation}" Style="{StaticResource SmallText}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <DockPanel Grid.Row="2" Margin="10,8,10,5">
@@ -252,48 +249,8 @@
         </Border>
 
         <Border Grid.Row="1" Style="{StaticResource ChannelPanel}" Margin="{StaticResource BandMargin}" Padding="{StaticResource BalancePadding}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="104" />
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="104" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Column="1" Text="ChatMix" FontSize="{StaticResource SectionSize}"
-                           HorizontalAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Style="{StaticResource CenterButton}" Content="Center" HorizontalAlignment="Right"
-                        Command="{Binding ResetBalanceCommand}" IsEnabled="{Binding Ready}"
-                        AutomationProperties.Name="Reset ChatMix to center" />
-                <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                    <TextBlock Foreground="{StaticResource Lavender}" Style="{StaticResource BalanceValue}"
-                               Text="{Binding ChatBalancePercent, StringFormat='{}Chat {0}%'}" />
-                    <TextBlock Style="{StaticResource GainLabel}" Text="{Binding ChatGainPercent, StringFormat='{}Gain {0}%'}" />
-                </StackPanel>
-                <Grid Grid.Row="1" Grid.Column="1" Margin="8,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Border Width="2" Height="26" Background="{StaticResource MutedText}" CornerRadius="1"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-                    <local:MixerSlider Value="{Binding Balance}" IsEnabled="{Binding Ready}" Foreground="{StaticResource Lavender}"
-                            Style="{StaticResource BalanceSlider}" ResetCommand="{Binding ResetBalanceCommand}"
-                            Background="{StaticResource Mint}" AutomationProperties.Name="Game / Chat balance"
-                            AutomationProperties.HelpText="Use arrow keys to adjust. Double-click to center. At 50/50 both gains are full."
-                            ToolTip="Move left to reduce Game, right to reduce Chat. Double-click to center at full gain on both sides." />
-                    <TextBlock Grid.Row="1" Text="50/50 keeps both gains at 100%" Style="{StaticResource GainLabel}"
-                               HorizontalAlignment="Center" />
-                </Grid>
-                <StackPanel Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <TextBlock Foreground="{StaticResource Mint}" Style="{StaticResource BalanceValue}"
-                               Text="{Binding GameBalancePercent, StringFormat='{}Game {0}%'}" />
-                    <TextBlock Style="{StaticResource GainLabel}" Text="{Binding GameGainPercent, StringFormat='{}Gain {0}%'}"
-                               HorizontalAlignment="Right" />
-                </StackPanel>
-            </Grid>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChatMixControls}"
+                            HorizontalContentAlignment="Stretch" Focusable="False" />
         </Border>
 
         <ScrollViewer x:Name="MixerViewport" Grid.Row="2" Margin="10,0,10,7"

@@ -70,7 +70,8 @@ before a failure. For SDK or restore failures, compare `dotnet-info.log` with
 `build.log` before rerunning tests. For test failures, inspect the TRX and
 `test.log`; run the failed case locally with `dotnet test --filter` if needed.
 
-The xUnit project tests Core and Application using fake audio adapters.
+The Core and Application xUnit project uses fake audio adapters. The Windows
+desktop test project checks the rendered ChatMix track in both WPF windows.
 Windows Core Audio device behavior, tray input, hardware playback, and
 installer behavior still require the [manual Windows checklist](TESTING.md).
 
@@ -81,7 +82,7 @@ payloads against the [bundled notice inventory](PACKAGING.md#bundled-license-not
 
 ## Versioning
 
-`Directory.Build.props` contains the default Semantic Version, **1.0.0**.
+`Directory.Build.props` contains the default Semantic Version, **1.0.1**.
 Override it in CI with the MSBuild `Version` property:
 
 ```powershell

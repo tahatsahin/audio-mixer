@@ -1,5 +1,15 @@
 # AudioMix changelog
 
+## 1.0.1
+
+- Corrected the ChatMix track in Full Mixer and Quick Mixer. The Chat color
+  runs from the left edge to the thumb, and the Game color continues to the
+  right edge. Moving right favors Chat, and moving left favors Game.
+- Simplified ChatMix with category icons and a centered Reset button.
+  Category faders continue to show their configured base volumes.
+- Removed the Full Mixer's Compact Mode setting. Existing settings files
+  remain compatible, and the tray Quick Mixer is still available.
+
 ## 1.0.0
 
 First public release under the MIT License.

@@ -19,6 +19,15 @@ public sealed class MixerSlider : Slider
         set => SetValue(ThumbHitWidthProperty, value);
     }
 
+    public static readonly DependencyProperty ShowBalanceRailProperty = DependencyProperty.Register(
+        nameof(ShowBalanceRail), typeof(bool), typeof(MixerSlider));
+
+    public bool ShowBalanceRail
+    {
+        get => (bool)GetValue(ShowBalanceRailProperty);
+        set => SetValue(ShowBalanceRailProperty, value);
+    }
+
     public static readonly DependencyProperty ResetCommandProperty = DependencyProperty.Register(
         nameof(ResetCommand), typeof(ICommand), typeof(MixerSlider));
 
