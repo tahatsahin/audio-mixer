@@ -120,9 +120,7 @@ the Windows verification checklist.
 ## Download development builds from GitHub Actions
 
 The [Development packages workflow](../.github/workflows/package.yml) runs
-on pushes to `main` and supports manual dispatch. The repository currently
-tracks `master`. Automatic runs require pushes to `main`, and the workflow
-must be on the default branch before GitHub offers manual dispatch.
+on pushes to `main`, the default branch, and supports manual dispatch.
 
 1. Open the repository's **Actions → Development packages** and choose a
    successful run. To start one, select **Run workflow**, choose the
