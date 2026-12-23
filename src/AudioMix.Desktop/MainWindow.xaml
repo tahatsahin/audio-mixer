@@ -8,14 +8,6 @@
         FontFamily="Segoe UI" FontSize="{StaticResource BodySize}" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
-        <Style x:Key="ResponsiveAppCard" TargetType="Border" BasedOn="{StaticResource AppCard}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding DataContext.Compact, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                    <Setter Property="Padding" Value="4,2" />
-                    <Setter Property="Margin" Value="0,0,0,2" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
 
         <DataTemplate x:Key="ActivityMeter">
             <ProgressBar Value="{Binding Meter.Percent}" Maximum="100" Style="{StaticResource ActivityBar}"
@@ -25,7 +17,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="ApplicationRow">
-            <Border Style="{StaticResource ResponsiveAppCard}">
+            <Border Style="{StaticResource AppCard}">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>

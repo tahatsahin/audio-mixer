@@ -37,7 +37,6 @@ public sealed record DesktopSettings
     public bool FollowDefault { get; init; } = true;
     public string? PreferredEndpointId { get; init; }
     public int MeterRate { get; init; } = 25;
-    public bool Compact { get; init; }
     public bool ShowInactive { get; init; } = true;
     public bool ShowTechnicalDetails { get; init; }
     public WindowPlacement? Window { get; init; }

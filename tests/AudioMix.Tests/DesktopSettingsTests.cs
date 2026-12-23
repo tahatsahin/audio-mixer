@@ -19,7 +19,7 @@ public sealed class DesktopSettingsTests : IDisposable
             CloseToTray = true, ActivateExistingInstance = false, ConfirmExit = true,
             TrayRightClick = TrayRightClickAction.ContextMenu,
             ExitBehavior = MixerExitBehavior.RestoreOriginal, FollowDefault = false,
-            PreferredEndpointId = "stable-device", MeterRate = 17, Compact = true,
+            PreferredEndpointId = "stable-device", MeterRate = 17,
             ShowInactive = false, ShowTechnicalDetails = true,
             Hotkeys = new HotkeyPreferences
             {
@@ -78,6 +78,34 @@ public sealed class DesktopSettingsTests : IDisposable
 
         Assert.True(read.Settings.CloseToTray);
         Assert.Equal(TrayRightClickAction.QuickMixer, read.Settings.TrayRightClick);
+    }
+
+    [Fact]
+    public async Task LegacyCompactPreferenceIsIgnoredWithoutResettingOtherSettings()
+    {
+        var store = new JsonDesktopSettings(Path.Combine(directory, "settings.json"));
+        const string legacy = """
+            {"Version":1,"Compact":true,"CloseToTray":true,"TrayRightClick":"ContextMenu",
+             "ShowInactive":false,"ShowTechnicalDetails":true,"Mixer":{"Balance":0.75}}
+            """;
+        await File.WriteAllTextAsync(store.FilePath, legacy);
+
+        var read = await store.LoadAsync();
+
+        Assert.True(read.CanSave);
+        Assert.Null(read.Warning);
+        Assert.Equal(legacy, await File.ReadAllTextAsync(store.FilePath));
+        Assert.True(read.Settings.CloseToTray);
+        Assert.Equal(TrayRightClickAction.ContextMenu, read.Settings.TrayRightClick);
+        Assert.False(read.Settings.ShowInactive);
+        Assert.True(read.Settings.ShowTechnicalDetails);
+        Assert.Equal(0.75f, read.Settings.Mixer.Balance);
+
+        await store.SaveAsync(read.Settings);
+        Assert.DoesNotContain("\"Compact\"", await File.ReadAllTextAsync(store.FilePath));
+        var saved = (await store.LoadAsync()).Settings;
+        Assert.Equal(read.Settings with { Mixer = saved.Mixer, Hotkeys = saved.Hotkeys }, saved);
+        Assert.Equal(0.75f, saved.Mixer.Balance);
     }
 
     [Fact]

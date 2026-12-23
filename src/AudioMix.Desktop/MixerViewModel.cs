@@ -67,9 +67,6 @@ internal sealed partial class MixerViewModel(
     private int activeSessionCount;
 
     [ObservableProperty]
-    private bool compact;
-
-    [ObservableProperty]
     private string engineStatus = "Connecting";
 
     partial void OnMeterRefreshRateChanged(int value)
@@ -228,11 +225,7 @@ internal sealed partial class MixerViewModel(
         updates.Writer.TryWrite(true);
     }
 
-    public void ApplyAppearance()
-    {
-        Compact = configuration?.Value.Compact == true;
-        RefreshClassification();
-    }
+    public void ApplyAppearance() => RefreshClassification();
 
     public void RefreshClassification()
     {
