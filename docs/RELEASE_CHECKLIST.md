@@ -1,10 +1,16 @@
 # AudioMix release candidate acceptance
 
-The local candidate is **1.0.0-rc.1**, built from `f3b656e` with .NET SDK
-10.0.405 and Inno Setup 6.7.4. The version was passed to the packaging script
-as an argument. Release approval is pending.
+## Current release
 
-## Local results
+[AudioMix 1.0.1](https://github.com/tahatsahin/audio-mixer/releases/tag/v1.0.1)
+is the latest stable release. Its GitHub release workflow passed build, tests,
+packaging, and asset verification. The local Release run passed 139 tests.
+Keep using the manual checklist below for live audio and clean-machine tests.
+
+## Historical audit results
+
+The following results are for **1.0.0-rc.1**, built from `f3b656e` with
+.NET SDK 10.0.405 and Inno Setup 6.7.4.
 
 | Area | Evidence |
 | --- | --- |
@@ -106,13 +112,12 @@ user account. Preserve the starting levels on a disposable audio session.
   suitability of unsigned downloads, and private vulnerability reporting.
   Obtain explicit approval before pushing any public version tag.
 
-## Release blockers and limits
+## Release limits
 
-- GitHub currently advertises `master` as its default branch and has no
-  remote `main`. Automatic pull request CI for the default branch, main CI,
-  and development packaging need branch alignment and hosted verification.
-- Clean Windows installer and portable qualification, live audio and shell
-  acceptance, and the maintainer's release approval are outstanding.
+- GitHub uses protected `main` as the default branch. The public workflow has
+  run successfully for 1.0.0 and 1.0.1.
+- Record clean Windows installer and portable qualification, live audio and
+  shell acceptance, and release approval for each future candidate.
 - Review the project's distribution terms and unsigned package policy before
   publishing. AudioMix supports the Windows 11 x64 package target and
   monitors one playback endpoint at a time. Hardware behavior cannot be

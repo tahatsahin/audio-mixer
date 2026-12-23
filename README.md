@@ -21,7 +21,7 @@ Left-click the tray icon to open the Full Mixer. Right-click it to toggle the Qu
 
 ## Download and install
 
-Use [GitHub Releases](https://github.com/tahatsahin/audio-mixer/releases) for official downloads when available. The supported package target is **Windows 11 x64**. Both downloads include the .NET Desktop Runtime and run under normal Windows policies without administrator privileges.
+Get the [latest stable release](https://github.com/tahatsahin/audio-mixer/releases/latest) for **Windows 11 x64**. Both downloads include the .NET Desktop Runtime and run under normal Windows policies without administrator privileges.
 
 - **Installer** — Run `AudioMix-Setup-<version>-win-x64.exe` and follow the wizard. Setup installs for the current user and adds a Start menu shortcut.
 - **Portable ZIP** — Extract the entire `AudioMix-Portable-<version>-win-x64.zip` to a user-writable folder and launch `AudioMix.exe`. Settings and logs still live in your local AppData directory.

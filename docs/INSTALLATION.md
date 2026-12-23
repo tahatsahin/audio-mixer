@@ -1,25 +1,24 @@
 # Installing AudioMix
 
-Download from [GitHub Releases](https://github.com/tahatsahin/audio-mixer/releases)
-when the first public release is available. Verify the download using the
+Download the [latest stable release](https://github.com/tahatsahin/audio-mixer/releases/latest).
+Verify the download using the
 [release checksums](RELEASING.md#verify-downloads) before launching it.
 
 ## Install
 
-On Windows 11 x64, run `AudioMix-Setup-1.0.0-win-x64.exe` and follow the
+On Windows 11 x64, run `AudioMix-Setup-<version>-win-x64.exe` and follow the
 wizard. Setup installs for the current user under
 `%LOCALAPPDATA%\Programs\AudioMix` and adds **AudioMix** to Start and Windows
 **Installed apps**. The desktop shortcut and launch after setup are optional.
 The installer includes the runtime and uses the existing **Start with
 Windows** setting in AudioMix.
 
-The development installer is unsigned. Windows SmartScreen or organizational
-policy may warn or block it. Verify the SHA-256 sidecar against the trusted
-release before using it.
+The installer is unsigned. Windows SmartScreen or organizational policy may
+warn or block it.
 
 ## Portable ZIP
 
-Extract the entire `AudioMix-Portable-1.0.0-win-x64.zip` to a user-writable
+Extract the entire `AudioMix-Portable-<version>-win-x64.zip` to a user-writable
 folder and launch `AudioMix.exe`. The ZIP includes the runtime. Settings and
 logs still live under `%LOCALAPPDATA%\AudioMix`. To upgrade, exit through
 the tray and extract the new ZIP to a fresh folder. If you enabled **Start

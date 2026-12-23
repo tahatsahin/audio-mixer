@@ -3,7 +3,7 @@
 Use the [release candidate acceptance checklist](RELEASE_CHECKLIST.md) to
 record local results, hosted workflow checks, and clean-machine sign-off.
 
-Before pushing the first public tag, complete the clean Windows 11 x64
+Before pushing a public tag, complete the clean Windows 11 x64
 standard-user checks for both package types, review the
 [bundled dependency notices](PACKAGING.md#bundled-license-notices), and
 obtain the maintainer's approval to publish. Use the private reporting
@@ -11,14 +11,17 @@ channel described in [SECURITY.md](../SECURITY.md) for security issues.
 
 ## Version and assets
 
+The table uses the [1.0.1 release](https://github.com/tahatsahin/audio-mixer/releases/tag/v1.0.1)
+as an example.
+
 | Metadata | Value |
 | --- | --- |
-| Release and Settings display version | `1.0.0` |
-| Assembly and Windows file version | `1.0.0.0` |
-| Informational version | `1.0.0+<Git revision>` from a Git checkout |
-| GitHub release tag | `v1.0.0` |
-| Self-contained asset | `AudioMix-Portable-1.0.0-win-x64.zip` |
-| Installer asset | `AudioMix-Setup-1.0.0-win-x64.exe` |
+| Release and Settings display version | `1.0.1` |
+| Assembly and Windows file version | `1.0.1.0` |
+| Informational version | `1.0.1+<Git revision>` from a Git checkout |
+| GitHub release tag | `v1.0.1` |
+| Self-contained asset | `AudioMix-Portable-1.0.1-win-x64.zip` |
+| Installer asset | `AudioMix-Setup-1.0.1-win-x64.exe` |
 
 The [public release workflow](../.github/workflows/release.yml) starts when a
 tag matching `v*` is pushed. It accepts `vMAJOR.MINOR.PATCH` and an optional

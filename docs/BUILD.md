@@ -41,10 +41,8 @@ Use the [packaging guide](PACKAGING.md) to create a self-contained download.
 ## GitHub Actions CI
 
 The [CI workflow](../.github/workflows/ci.yml) runs on pushes to `main`,
-pull requests targeting `main`, and manual dispatch. The repository currently
-tracks `origin/master`. Before relying on automatic checks, create or rename
-the release branch to `main` and set it as the default in GitHub. Manual
-dispatch becomes available once the workflow is on the default branch.
+pull requests targeting `main`, and manual dispatch. The default branch
+is `main`.
 
 **Windows Release build and tests** is the required check to select after
 the first successful run. Configure a branch protection rule or ruleset for
@@ -86,7 +84,7 @@ payloads against the [bundled notice inventory](PACKAGING.md#bundled-license-not
 Override it in CI with the MSBuild `Version` property:
 
 ```powershell
-dotnet build AudioMix.slnx -c Release -p:Version=1.0.0
+dotnet build AudioMix.slnx -c Release -p:Version=1.0.1
 dotnet test AudioMix.slnx -c Release --no-build
 ```
 
